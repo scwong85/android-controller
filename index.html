@@ -8,9 +8,24 @@
   </head>
   <body>
     <h1>Phone Motion Controller Test</h1>
-    <p>Milestone 1: sensor check. Open this address in Chrome on the phone:</p>
-    <p><a id="controller-link" href="./controller.html">Sensor check page</a></p>
-    <p class="note">Pairing and the 3D scene come in later milestones.</p>
+    <p id="mock" class="mock" hidden>MOCK CONTROLLER: generated movement, not a real phone</p>
+    <p id="message" class="message" role="alert" hidden></p>
+    <dl>
+      <dt>Connection</dt><dd id="state">Starting…</dd>
+    </dl>
+    <section id="pairing" hidden>
+      <p>Scan this with the phone and open it in Chrome. If the phone was connected before, tap Reconnect on it instead.</p>
+      <canvas id="qr" width="280" height="280"></canvas>
+      <p class="note">Or open this address: <a id="controller-link" target="_blank" rel="noopener"></a></p>
+    </section>
+    <dl id="metrics" hidden>
+      <dt>Round trip, median</dt><dd id="median">–</dd>
+      <dt>Round trip, 95th percentile</dt><dd id="p95">–</dd>
+      <dt>Pose packets per second</dt><dd id="rate">–</dd>
+      <dt>Longest gap, last 5 s</dt><dd id="gap">–</dd>
+      <dt>Lost packets</dt><dd id="lost">–</dd>
+      <dt>Route (PC / phone)</dt><dd id="route">–</dd>
+    </dl>
     <script type="module" src="/src/game/main.ts"></script>
   </body>
 </html>

@@ -13,5 +13,27 @@ export const config = {
     gapWindowMs: 5000,
     /** How often the on-screen numbers are redrawn. */
     refreshMs: 200,
+    /** Round trips older than this are left out of the median and 95th percentile. */
+    pingWindowMs: 10000,
+    /** How often to look up the selected ICE candidate. */
+    routeRefreshMs: 1000,
   },
+  link: {
+    /** Limit for reaching the broker, and again for reaching the other device. */
+    connectTimeoutMs: 10000,
+    pingIntervalMs: 200,
+    /** With no data for this long, treat the other side as gone. */
+    silenceMs: 5000,
+    brokerRetryMs: 3000,
+    /** Skip a pose while more than this is waiting to be sent. */
+    maxBufferedBytes: 128,
+    /** Milestone 2 gate. */
+    targetRoundTripMs: 30,
+    /**
+     * STUN only. PeerJS's default TURN servers would hide a blocked local
+     * network by sending the data over the internet.
+     */
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] as RTCIceServer[],
+  },
+  mock: { frequencyHz: 60 },
 } as const;

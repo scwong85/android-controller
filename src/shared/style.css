@@ -13,10 +13,12 @@ button {
   font: inherit; font-weight: 600; color: #0c1116; background: #8ec5ff;
 }
 button:disabled { opacity: 0.4; }
-#message { padding: 0.9rem 1rem; border-radius: 0.75rem; color: #ffd9d4; background: #4a2320; }
+.message { padding: 0.9rem 1rem; border-radius: 0.75rem; color: #ffd9d4; background: #4a2320; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 1rem; margin: 0 0 1.25rem; }
 dt { color: #a9b4bf; }
 dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 dd[data-verdict='good'] { color: #7fe0a0; }
 dd[data-verdict='bad'] { color: #ff9d92; }
 .note { color: #a9b4bf; font-size: 0.9rem; }
+.mock { padding: 0.6rem 1rem; border-radius: 0.75rem; font-weight: 700; color: #1a1400; background: #ffd166; }
+#qr { display: block; border-radius: 0.75rem; }

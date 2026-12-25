@@ -2,9 +2,13 @@
 
 A small test of whether an old Android phone feels good enough as a motion controller for a browser game. See [PLAN.md](PLAN.md) for the plan and pass criteria.
 
-**Status:** milestone 1 (sensor check) is built and waiting for results from a real phone.
+**Status:** milestone 2 (connection) is built and waiting for results from a real phone.
 
-Phone page: https://scwong85.github.io/android-controller/controller.html
+Open https://scwong85.github.io/android-controller/ on the PC and scan its QR code with the phone. Add `?mock=1` before the `#` in the phone address to send generated movement instead of sensor data.
+
+| Milestone | Result |
+|---|---|
+| 1. Sensor check | Passed on a OnePlus Nord: gyroscope present, RelativeOrientationSensor, 59 updates per second, longest gap 28 ms |
 
 ## Development
 
@@ -15,4 +19,4 @@ npm test
 npm run build
 ```
 
-Chrome shares motion data only with secure pages. For quick changes over USB, run `adb reverse tcp:5173 tcp:5173` and open `http://localhost:5173/controller.html` on the phone. Pushing to `main` tests, builds and deploys to GitHub Pages.
+Chrome shares motion data only with secure pages. For quick changes over USB, run `adb reverse tcp:5173 tcp:5173` and open `http://localhost:5173` on both devices. Pushing to `main` tests, builds and deploys to GitHub Pages.

@@ -4,15 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Phone sensor check</title>
+    <title>Phone controller</title>
   </head>
   <body>
-    <h1>Phone sensor check</h1>
-    <p id="message" role="alert" hidden></p>
+    <h1>Phone controller</h1>
+    <p id="mock" class="mock" hidden>MOCK: generated movement, not real sensors</p>
+    <p id="message" class="message" role="alert" hidden></p>
+    <p id="link-message" class="message" role="alert" hidden></p>
     <button id="start" type="button">Start</button>
+    <button id="reconnect" type="button" hidden>Reconnect</button>
     <main id="readings" hidden>
       <p class="note">Keep turning the phone while you read the numbers. Chrome sends fewer updates when it is still.</p>
       <dl>
+        <dt>PC connection</dt><dd id="link">Not paired</dd>
+        <dt>Screen stays on</dt><dd id="wake">Checking…</dd>
         <dt>Gyroscope</dt><dd id="gyro">Checking…</dd>
         <dt>Sensor source</dt><dd id="source">Checking…</dd>
         <dt>Updates per second</dt><dd id="rate">–</dd>
