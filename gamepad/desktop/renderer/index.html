@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; connect-src https://0.peerjs.com wss://0.peerjs.com"
+    />
+    <link rel="icon" href="data:," />
+    <title>Phone Gamepad</title>
+  </head>
+  <body class="app">
+    <section>
+      <h1>Phone Gamepad</h1>
+      <p id="message" class="message" role="alert" hidden></p>
+      <p id="pad-message" class="message" role="alert" hidden></p>
+      <dl>
+        <dt>Phone</dt><dd id="state">Starting…</dd>
+        <dt>Virtual Xbox pad</dt><dd id="pad-state">Connecting…</dd>
+      </dl>
+      <div id="pairing">
+        <canvas id="qr" width="260" height="260"></canvas>
+        <p class="note">Scan with the phone and open in Chrome. The code stays the same, so you can keep the page on the phone and tap Reconnect next time.</p>
+      </div>
+      <dl id="metrics" hidden>
+        <dt>Round trip, median</dt><dd id="median">–</dd>
+        <dt>Round trip, 95th percentile</dt><dd id="p95">–</dd>
+        <dt>Packets per second</dt><dd id="rate">–</dd>
+        <dt>Longest gap, last 5 s</dt><dd id="gap">–</dd>
+        <dt>Lost packets</dt><dd id="lost">–</dd>
+        <dt>Route (PC / phone)</dt><dd id="route">–</dd>
+      </dl>
+    </section>
+    <section>
+      <label for="profile">Profile</label>
+      <select id="profile"></select>
+      <p id="notes" class="note"></p>
+      <label for="tilt-scale">Tilt needed: <output id="tilt-scale-value"></output></label>
+      <input id="tilt-scale" type="range" min="50" max="200" step="10" value="100" />
+      <dl>
+        <dt>Buttons pressed</dt><dd id="pressed">–</dd>
+        <dt>Left stick</dt><dd id="left">–</dd>
+        <dt>Tilt from neutral</dt><dd id="tilt">–</dd>
+        <dt>Flicks</dt><dd id="flicks">0</dd>
+      </dl>
+      <button id="test" type="button">Test the virtual pad</button>
+      <p id="test-result" class="note" role="status">Presses A for a moment and checks that Windows sees it. Do this before starting the game.</p>
+      <p class="note">Version <span id="build"></span></p>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

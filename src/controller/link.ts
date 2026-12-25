@@ -6,13 +6,27 @@ import {
   decodeHostEvent,
   type ControllerEvent,
   type ControllerMetadata,
-  type Mode,
+  type GamepadInput,
+  type HostEvent,
 } from '../shared/protocol';
 
 export type LinkFailure = 'broker' | 'not-found' | 'network' | 'busy' | 'lost';
 export type LinkState =
   | { name: 'connecting' | 'connected' }
   | { name: 'failed'; reason: LinkFailure };
+
+export const LINK_FAILURE_TEXT: Record<LinkFailure, string> = {
+  broker:
+    'Cannot reach the public pairing service (PeerJS). It may be down, or the phone may be ' +
+    'offline. This is not a problem with your Wi-Fi between the devices.',
+  'not-found':
+    'The PC side was not found. Check that it is still open. If it shows a new QR code, scan that.',
+  network:
+    'The phone and the PC could not reach each other. Guest networks and some routers block ' +
+    'this. Put both on the same normal Wi-Fi network and turn off mobile data and any VPN.',
+  busy: 'The PC is already using another controller. Close that one first.',
+  lost: 'The connection to the PC was lost.',
+};
 
 /** The phone's side of the connection. Call `connect` again to reconnect. */
 export class ControllerLink {
@@ -29,7 +43,7 @@ export class ControllerLink {
     private readonly hostId: string,
     private readonly mock: boolean,
     private readonly onState: (state: LinkState) => void,
-    private readonly onMode: (mode: Mode) => void,
+    private readonly onEvent: (event: HostEvent) => void,
   ) {
     // Pings do not arrive in the background, so start the silence count afresh.
     document.addEventListener('visibilitychange', () => (this.lastHeard = performance.now()));
@@ -71,6 +85,11 @@ export class ControllerLink {
     if (this.pose?.send(packet)) this.seq++;
   }
 
+  sendInput(input: GamepadInput): void {
+    const packet = { type: 'input' as const, seq: this.seq, time: performance.now(), ...input };
+    if (this.pose?.send(packet)) this.seq++;
+  }
+
   sendEvent(event: ControllerEvent): void {
     // `pose` is set only while the connection is open.
     if (this.pose) void this.conn?.send(event);
@@ -106,7 +125,7 @@ export class ControllerLink {
       if (!current()) return;
       const event = decodeHostEvent(data);
       if (event?.type === 'busy') this.fail('busy');
-      else if (event?.type === 'mode') this.onMode(event.mode);
+      else if (event) this.onEvent(event);
     });
     conn.on('close', () => {
       if (current()) this.fail(this.pose ? 'lost' : 'network');

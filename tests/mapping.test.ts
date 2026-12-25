@@ -1,0 +1,137 @@
+import { Quaternion, Vector3 } from 'three';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Mapper, NEUTRAL_PAD, type PadButton } from '../gamepad/shared/mapping';
+import { PROFILES } from '../gamepad/shared/profiles';
+import { config } from '../src/shared/config';
+import {
+  decodeHostEvent,
+  decodePacket,
+  encodePacket,
+  type GamepadInput,
+} from '../src/shared/protocol';
+
+/** Screen axes to a Z-up world, for a user facing +Y. `lean` 0 is flat, 90 is upright. */
+function hold(lean: number, clockwise = 0, roll = 0): GamepadInput['q'] {
+  const about = (x: number, y: number, z: number, deg: number) =>
+    new Quaternion().setFromAxisAngle(new Vector3(x, y, z), (deg * Math.PI) / 180);
+  const q = about(1, 0, 0, lean).multiply(about(0, 0, 1, -clockwise)).multiply(about(0, 1, 0, roll));
+  return [q.x, q.y, q.z, q.w];
+}
+
+const [twoHands, oneHand] = PROFILES;
+const LEAN = 50;
+
+describe('Mapper', () => {
+  let mapper: Mapper;
+  let now: number;
+  let input: GamepadInput;
+
+  /** Sends the input for a while at 60 Hz and returns the buttons at the end. */
+  const play = (change: Partial<GamepadInput>, duration = 200): PadButton[] => {
+    input = { ...input, ...change };
+    let pressed: PadButton[] = [];
+    for (const end = now + duration; now < end; now += 1000 / 60) {
+      mapper.push(now, input);
+      pressed = mapper.update(now).pressed;
+    }
+    return pressed;
+  };
+
+  const start = (profile = oneHand) => {
+    mapper = new Mapper(profile);
+    now = 1000;
+    input = { q: hold(LEAN), stick: [0, 0], buttons: 0, flicks: 7, layoutId: profile.layout.id };
+    play({});
+    mapper.setNeutral();
+  };
+  beforeEach(() => start());
+
+  it('maps tilts by rolling or by turning like a wheel', () => {
+    expect(play({ q: hold(LEAN, 0, 40) })).toEqual(['X']);
+    expect(play({ q: hold(LEAN) })).toEqual([]);
+    expect(play({ q: hold(LEAN, 40) })).toEqual(['X']);
+    expect(play({ q: hold(LEAN, -40) })).toEqual(['Y']);
+    expect(play({ q: hold(LEAN - 40) })).toEqual(['B']);
+    expect(play({ q: hold(LEAN + 40) })).toEqual([]);
+  });
+
+  it('holds a tilt until the phone is well back, without flicker', () => {
+    play({ q: hold(LEAN, 0, 40) });
+    expect(play({ q: hold(LEAN, 0, 20) })).toEqual(['X']);
+    expect(play({ q: hold(LEAN, 0, 10) })).toEqual([]);
+    expect(play({ q: hold(LEAN, 0, 20) })).toEqual([]);
+  });
+
+  it('ignores tilt before neutral is set', () => {
+    mapper.reset();
+    expect(play({ q: hold(LEAN, 0, 60) })).toEqual([]);
+    mapper.setNeutral();
+    expect(play({})).toEqual([]);
+    expect(play({ q: hold(LEAN) })).toEqual(['Y']);
+  });
+
+  it('presses once per flick, without a tilt from the same movement', () => {
+    expect(play({ q: hold(LEAN, 0, 45) }, 40)).toEqual([]); // the start of the flick
+    expect(play({ flicks: 8 }, 50)).toEqual(['A']);
+    expect(play({}, 100)).toEqual([]);
+    expect(play({ q: hold(LEAN) }, 500)).toEqual([]);
+  });
+
+  it('keeps a held tilt during a flick', () => {
+    play({ q: hold(LEAN, 0, 40) });
+    expect(play({ flicks: 8, q: hold(LEAN, 0, -30) }, 50)).toEqual(['A', 'X']);
+    expect(play({ q: hold(LEAN, 0, 40) }, 400)).toEqual(['X']);
+  });
+
+  it('handles the flick counter wrapping round', () => {
+    play({ flicks: 255 }, 500);
+    expect(play({ flicks: 0 }, 50)).toEqual(['A']);
+  });
+
+  it('maps touch buttons, and ignores those of another layout', () => {
+    start(twoHands);
+    expect(play({ buttons: 0b11 })).toEqual(['A', 'X']);
+    expect(play({ layoutId: 99 })).toEqual([]);
+  });
+
+  it('shapes the stick', () => {
+    const stick = (x: number, y: number) => {
+      play({ stick: [x, y] }, 20);
+      return mapper.update(now).left;
+    };
+    expect(stick(0.1, 0)).toEqual([0, 0]);
+    expect(stick(0, 1)[1]).toBeCloseTo(1, 6);
+    expect(Math.hypot(...stick(1, 1))).toBeCloseTo(1, 6);
+    expect(stick(-0.5, 0)[0]).toBeLessThan(0);
+  });
+
+  it('lets go of everything when the phone goes quiet', () => {
+    play({ q: hold(LEAN, 0, 40), stick: [1, 0], buttons: 1 });
+    expect(mapper.update(now).pressed).not.toEqual([]);
+    expect(mapper.update(now + config.gamepad.silenceMs + 1)).toEqual(NEUTRAL_PAD);
+  });
+});
+
+describe('profiles', () => {
+  it('have distinct layouts that the phone accepts', () => {
+    expect(new Set(PROFILES.map((p) => p.layout.id)).size).toBe(PROFILES.length);
+    for (const { layout, touch } of PROFILES) {
+      expect(touch).toHaveLength(layout.buttons.length);
+      const event = { type: 'layout', layout };
+      expect(decodeHostEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
+    }
+    expect(decodeHostEvent({ type: 'layout', layout: { id: 1 } })).toBeNull();
+  });
+});
+
+describe('input packets', () => {
+  it('survive the trip', () => {
+    const packet = {
+      type: 'input' as const, seq: 9, time: 5, q: [0, 0.5, 0, 1] as [number, number, number, number],
+      stick: [-0.5, 0.25] as [number, number], buttons: 0x8001, flicks: 255, layoutId: 2,
+    };
+    const data = encodePacket(packet);
+    expect(decodePacket(data)).toEqual(packet);
+    expect(decodePacket(data.slice(0, 30))).toBeNull();
+  });
+});

@@ -1,0 +1,47 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ['gamepad/**', 'src/**', 'package-lock.json', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            gamepad/desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm ci
+        working-directory: gamepad/desktop
+      - run: npm run dist
+        working-directory: gamepad/desktop
+      - name: Check that the app starts
+        shell: pwsh
+        working-directory: gamepad/desktop
+        run: |
+          $app = Start-Process 'release/win-unpacked/Phone Gamepad.exe' '--remote-debugging-port=9333' -PassThru
+          $found = $false
+          foreach ($i in 1..30) {
+            Start-Sleep 1
+            try { $pages = Invoke-RestMethod http://127.0.0.1:9333/json } catch { continue }
+            if ($pages | Where-Object { $_.title -eq 'Phone Gamepad' -and $_.url -like 'file:*' }) { $found = $true; break }
+          }
+          Stop-Process -Id $app.Id -Force
+          if (-not $found) { throw 'The window did not open.' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PhoneGamepad
+          path: gamepad/desktop/release/PhoneGamepad.exe
+          if-no-files-found: error

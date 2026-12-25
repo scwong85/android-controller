@@ -6,7 +6,7 @@ import { quaternionToAngles } from '../shared/pose';
 import { RateMeter } from '../shared/rate-meter';
 import type { ControllerEvent, Mode } from '../shared/protocol';
 import { FlickDetector, startMotion, type MotionSample } from './flick';
-import { ControllerLink, type LinkFailure, type LinkState } from './link';
+import { ControllerLink, LINK_FAILURE_TEXT, type LinkState } from './link';
 import { startMockMotion, startMockOrientation } from './mock';
 import { detectGyroscope, startOrientation, type GyroState, type SensorFailure } from './sensors';
 import { keepScreenOn } from './wake-lock';
@@ -35,19 +35,6 @@ const GYRO_TEXT: Record<GyroState, string> = {
   missing: 'No',
   blocked: 'Access blocked',
   silent: 'Not detected',
-};
-
-const LINK_FAILURE_TEXT: Record<LinkFailure, string> = {
-  broker:
-    'Cannot reach the public pairing service (PeerJS). It may be down, or the phone may be ' +
-    'offline. This is not a problem with your Wi-Fi between the devices.',
-  'not-found':
-    'The PC page was not found. Check that it is still open. If it was reloaded, scan its new QR code.',
-  network:
-    'The phone and the PC could not reach each other. Guest networks and some routers block ' +
-    'this. Put both on the same normal Wi-Fi network and turn off mobile data and any VPN.',
-  busy: 'The PC is already using another controller. Close that one first.',
-  lost: 'The connection to the PC was lost.',
 };
 
 /** Adding 0 turns -0 into 0. */
@@ -109,7 +96,9 @@ function startLink(): ControllerLink | null {
     actionButton.hidden = false;
     actionButton.disabled = state.name !== 'connected';
   };
-  const link = new ControllerLink(hostId, mock, onState, setMode);
+  const link = new ControllerLink(hostId, mock, onState, (event) => {
+    if (event.type === 'mode') setMode(event.mode);
+  });
   reconnectButton.addEventListener('click', () => link.connect());
   actionButton.addEventListener('click', () => link.sendEvent(action.event));
   link.connect();

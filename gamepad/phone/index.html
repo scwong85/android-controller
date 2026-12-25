@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>Phone gamepad</title>
+  </head>
+  <body>
+    <main id="setup">
+      <h1>Phone gamepad</h1>
+      <p id="message" class="message" role="alert" hidden></p>
+      <p id="link-message" class="message" role="alert" hidden></p>
+      <p id="status">Tap Start to connect to the PC app and go full screen.</p>
+      <button id="start" type="button">Start</button>
+      <p class="note">Version <span id="build"></span></p>
+    </main>
+    <div id="pad" hidden>
+      <div id="stick-zone"><div id="stick"><div id="knob"></div></div></div>
+      <div id="buttons"></div>
+      <button id="recenter" type="button">Set neutral</button>
+      <button id="neutral" type="button">
+        Hold the phone the way you will play, then tap here
+        <small>Hold on firmly or use a strap. A flicked phone can fly out of your hand.</small>
+      </button>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

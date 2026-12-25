@@ -14,6 +14,10 @@ Open https://scwong85.github.io/android-controller/ on the PC and scan its QR co
 | 4. Mini-tests | Passed: 20 of 20 flicks with no false throws, 20 of 20 gates clean |
 | 5. Results | Go ahead: move the controller into the game as an optional input |
 
+## Phone Gamepad
+
+[gamepad/](gamepad/README.md) is a follow-up: a Windows app that turns the phone into a virtual Xbox controller for other games.
+
 ## Development
 
 ```

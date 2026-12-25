@@ -1,0 +1,33 @@
+{
+  "name": "phone-gamepad",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Turns a phone into a virtual Xbox controller on Windows",
+  "author": "android-controller",
+  "main": "out/main/main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && vite build --config vite.main.config.ts",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "io.github.scwong85.phonegamepad",
+    "productName": "Phone Gamepad",
+    "files": [
+      "out/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "portable": {
+      "artifactName": "PhoneGamepad.exe"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "viiperclient": "^0.10.2"
+  }
+}

@@ -1,0 +1,27 @@
+#pad {
+  position: fixed; inset: 0; overflow: hidden; background: #14181d;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#stick-zone { position: absolute; border-radius: 1rem; background: #1c232b; }
+#stick {
+  position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px;
+  border: 2px solid #5d6875; border-radius: 50%; box-sizing: border-box; pointer-events: none;
+}
+#knob {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px;
+  border-radius: 50%; background: #8ec5ff;
+}
+.pad-button {
+  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; border-radius: 50%;
+  font-weight: 700; line-height: 1.1; background: #2b343e; touch-action: none;
+}
+.pad-button small { font-size: 0.65rem; font-weight: 400; color: #a9b4bf; }
+.pad-button.down { color: #0c1116; background: #8ec5ff; }
+.pad-button.down small { color: inherit; }
+#recenter {
+  position: absolute; left: 50%; top: 2%; transform: translateX(-50%); width: auto;
+  padding: 0.5rem 0.8rem; font-size: 0.75rem; color: inherit; background: #2b343e;
+}
+#neutral { position: absolute; inset: 0; border-radius: 0; font-size: 1.3rem; padding: 2rem; }
+#neutral small { display: block; margin-top: 1rem; font-size: 0.85rem; font-weight: 400; }

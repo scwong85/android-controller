@@ -14,7 +14,7 @@ export default defineConfig({
     // Conservative, because the phone under test is old.
     target: 'es2020',
     rollupOptions: {
-      input: { game: page('index.html'), controller: page('controller.html') },
+      input: { game: page('index.html'), controller: page('controller.html'), gamepad: page('gamepad/phone/index.html') },
     },
   },
 });

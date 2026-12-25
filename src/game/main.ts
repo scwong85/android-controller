@@ -3,30 +3,13 @@ import QRCode from 'qrcode';
 import { config } from '../shared/config';
 import { el, show, showMessage } from '../shared/dom';
 import type { Mode } from '../shared/protocol';
+import { describeRoute, ERROR_TEXT, STATE_TEXT } from './host-text';
 import { ControllerHost, type HostState } from './host';
 import { SteeringMode, TossMode } from './modes';
 import { PhoneView } from './phone-view';
 import { PoseTracker } from './pose-tracker';
 import { buildReport, delayMs, type Results } from './report';
 import { Stage } from './stage';
-
-const STATE_TEXT: Record<HostState, string> = {
-  starting: 'Contacting the pairing service…',
-  waiting: 'Waiting for the phone',
-  connecting: 'Phone found, connecting…',
-  connected: 'Connected',
-  'broker-error': 'Pairing service unavailable',
-  'network-error': 'Could not reach the phone',
-};
-
-const ERROR_TEXT: Partial<Record<HostState, string>> = {
-  'broker-error':
-    'Cannot reach the public pairing service (PeerJS). It may be down, or this PC may be ' +
-    'offline. This is not a problem with your Wi-Fi between the devices. Reload to try again.',
-  'network-error':
-    'The phone and this PC could not reach each other. Guest networks and some routers block ' +
-    'this. Put both on the same normal Wi-Fi network, turn off any VPN, then try again on the phone.',
-};
 
 const results: Pick<Results, 'link' | 'route' | 'mock' | 'drift'> = {
   link: null,
@@ -52,7 +35,7 @@ const host = new ControllerHost({
     el('pairing').hidden = next !== 'waiting' && next !== 'network-error';
     el('metrics').hidden = next !== 'connected';
   },
-  onPose: (packet) => tracker.push(packet.q),
+  onPacket: (packet) => tracker.push(packet.q),
   onEvent: (event) => {
     const now = performance.now();
     switch (event.type) {
@@ -112,17 +95,6 @@ link.href = link.textContent = url.href;
 void QRCode.toCanvas(el<HTMLCanvasElement>('qr'), url.href, { width: 280, margin: 2 });
 
 const ms = (value: number | null) => (value === null ? 'Measuring…' : `${value.toFixed(1)} ms`);
-
-function describeRoute(route: { local: string; remote: string } | null): string {
-  if (!route) return 'Checking…';
-  const types = [route.local, route.remote];
-  const meaning = types.includes('relay')
-    ? 'through a relay server'
-    : types.includes('srflx')
-      ? 'direct, but using a public address'
-      : 'direct, local network';
-  return `${route.local} / ${route.remote} (${meaning})`;
-}
 
 setInterval(() => {
   const silent = host.isSilent;

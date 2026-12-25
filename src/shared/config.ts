@@ -91,5 +91,25 @@ export const config = {
   },
   /** Pass criteria not listed with their own test above. */
   pass: { totalDelayMs: 100, driftDeg: 10, driftSeconds: 120 },
+  gamepad: {
+    phoneUrl: 'https://scwong85.github.io/android-controller/gamepad/phone/index.html',
+    /** The phone repeats its state this often when nothing changes. */
+    heartbeatMs: 50,
+    /** Release everything when the phone goes quiet for this long. */
+    silenceMs: 300,
+    /** How often the PC app refreshes the virtual pad. */
+    refreshMs: 8,
+    /** Stick travel from the centre, in CSS pixels. */
+    stickRadius: 60,
+    stickDeadZone: 0.12,
+    /** How long a flick presses its button. */
+    flickPressMs: 100,
+    /** Ignore tilt changes this long after a flick, which tilts the phone too. */
+    flickFreezeMs: 300,
+    /** A tilt must last this long, so that the start of a flick does not count. */
+    tiltDwellMs: 60,
+    /** A tilt ends below this share of its starting angle. */
+    tiltRelease: 0.6,
+  },
   mock: { frequencyHz: 60, flickEveryMs: 2500 },
 } as const;

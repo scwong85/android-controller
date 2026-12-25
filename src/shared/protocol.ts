@@ -16,8 +16,47 @@ export type ControllerEvent =
   | { type: 'flick' }
   | ({ type: 'motion' } & MotionPeak);
 
+export interface TouchButton {
+  label: string;
+  /** What it does in the game, shown under the label. */
+  hint?: string;
+  /** Centre, in percent of the screen. */
+  x: number;
+  y: number;
+  /** Diameter, in percent of the shorter screen side. */
+  size: number;
+}
+
+/** The phone screen of the gamepad app. A button's position in the list is its bit. */
+export interface TouchLayout {
+  /** Echoed in input packets, so that buttons from an old layout are ignored. 0 to 255. */
+  id: number;
+  orientation: 'portrait' | 'landscape';
+  /** Where a thumb can start the stick, in percent of the screen. */
+  stick: { left: number; top: number; width: number; height: number };
+  buttons: TouchButton[];
+}
+
 /** PC to phone. `busy` turns a controller away because another one is in use. */
-export type HostEvent = { type: 'busy' } | { type: 'mode'; mode: Mode };
+export type HostEvent =
+  | { type: 'busy' }
+  | { type: 'mode'; mode: Mode }
+  | { type: 'layout'; layout: TouchLayout };
+
+type Quat = [number, number, number, number];
+
+/** Complete state of the gamepad phone page, so that a lost packet repairs itself. */
+export interface GamepadInput {
+  /** Rotation of the screen as currently shown, X right and Y up, to a Z-up world. */
+  q: Quat;
+  /** -1 to 1, right and up positive. */
+  stick: [number, number];
+  /** One bit per layout button. */
+  buttons: number;
+  /** Flicks so far, modulo 256. */
+  flicks: number;
+  layoutId: number;
+}
 
 /** Sent as PeerJS metadata, so a returning phone can replace its own old connection. */
 export interface ControllerMetadata {
@@ -26,20 +65,28 @@ export interface ControllerMetadata {
 
 /** Packets on the pose channel, in binary. */
 export type Packet =
-  | { type: 'pose'; seq: number; time: number; q: [number, number, number, number] }
+  | { type: 'pose'; seq: number; time: number; q: Quat }
+  | ({ type: 'input'; seq: number; time: number } & GamepadInput)
   | { type: 'ping' | 'echo'; id: number; time: number };
 
-const TYPE = { pose: 1, ping: 2, echo: 3 } as const;
+const TYPE = { pose: 1, ping: 2, echo: 3, input: 4 } as const;
 const HEADER_BYTES = 13; // type u8, seq or id u32, sender's clock f64
 const POSE_BYTES = HEADER_BYTES + 16; // quaternion, 4 x f32
+const INPUT_BYTES = POSE_BYTES + 12; // stick 2 x f32, buttons u16, flicks u8, layout u8
+const BYTES = { pose: POSE_BYTES, ping: HEADER_BYTES, echo: HEADER_BYTES, input: INPUT_BYTES };
 
 export function encodePacket(packet: Packet): ArrayBuffer {
-  const isPose = packet.type === 'pose';
-  const view = new DataView(new ArrayBuffer(isPose ? POSE_BYTES : HEADER_BYTES));
+  const view = new DataView(new ArrayBuffer(BYTES[packet.type]));
   view.setUint8(0, TYPE[packet.type]);
-  view.setUint32(1, isPose ? packet.seq : packet.id);
+  view.setUint32(1, 'seq' in packet ? packet.seq : packet.id);
   view.setFloat64(5, packet.time);
-  if (isPose) packet.q.forEach((v, i) => view.setFloat32(HEADER_BYTES + i * 4, v));
+  if ('q' in packet) packet.q.forEach((v, i) => view.setFloat32(HEADER_BYTES + i * 4, v));
+  if (packet.type === 'input') {
+    packet.stick.forEach((v, i) => view.setFloat32(POSE_BYTES + i * 4, v));
+    view.setUint16(POSE_BYTES + 8, packet.buttons);
+    view.setUint8(POSE_BYTES + 10, packet.flicks);
+    view.setUint8(POSE_BYTES + 11, packet.layoutId);
+  }
   return view.buffer as ArrayBuffer;
 }
 
@@ -51,11 +98,24 @@ export function decodePacket(data: unknown): Packet | null {
   const n = view.getUint32(1);
   const time = view.getFloat64(5);
   if (!Number.isFinite(time)) return null;
-  if (type === TYPE.pose) {
-    if (data.byteLength !== POSE_BYTES) return null;
-    const at = (i: number) => view.getFloat32(HEADER_BYTES + i * 4);
-    const q: [number, number, number, number] = [at(0), at(1), at(2), at(3)];
-    return q.every(Number.isFinite) ? { type: 'pose', seq: n, time, q } : null;
+  const float = (i: number) => view.getFloat32(HEADER_BYTES + i * 4);
+  if (type === TYPE.pose || type === TYPE.input) {
+    if (data.byteLength !== (type === TYPE.pose ? POSE_BYTES : INPUT_BYTES)) return null;
+    const q: Quat = [float(0), float(1), float(2), float(3)];
+    if (!q.every(Number.isFinite)) return null;
+    if (type === TYPE.pose) return { type: 'pose', seq: n, time, q };
+    const stick: [number, number] = [float(4), float(5)];
+    if (!stick.every(Number.isFinite)) return null;
+    return {
+      type: 'input',
+      seq: n,
+      time,
+      q,
+      stick,
+      buttons: view.getUint16(POSE_BYTES + 8),
+      flicks: view.getUint8(POSE_BYTES + 10),
+      layoutId: view.getUint8(POSE_BYTES + 11),
+    };
   }
   if (data.byteLength !== HEADER_BYTES) return null;
   if (type === TYPE.ping) return { type: 'ping', id: n, time };
@@ -85,7 +145,23 @@ export function decodeControllerEvent(data: unknown): ControllerEvent | null {
 export function decodeHostEvent(data: unknown): HostEvent | null {
   const event = data as Record<string, unknown> | null;
   if (event?.type === 'busy') return { type: 'busy' };
+  if (event?.type === 'layout') return decodeLayout(event.layout);
   if (event?.type !== 'mode') return null;
   const { mode } = event;
   return mode === 'rotation' || mode === 'steering' || mode === 'toss' ? { type: 'mode', mode } : null;
+}
+
+function decodeLayout(data: unknown): HostEvent | null {
+  const layout = data as TouchLayout | null;
+  const stick = layout?.stick;
+  const numbers = (...values: unknown[]) => values.every(Number.isFinite);
+  const valid =
+    !!layout &&
+    !!stick &&
+    numbers(layout.id, stick.left, stick.top, stick.width, stick.height) &&
+    (layout.orientation === 'portrait' || layout.orientation === 'landscape') &&
+    Array.isArray(layout.buttons) &&
+    layout.buttons.length <= 16 &&
+    layout.buttons.every((b) => typeof b?.label === 'string' && numbers(b.x, b.y, b.size));
+  return valid ? { type: 'layout', layout } : null;
 }

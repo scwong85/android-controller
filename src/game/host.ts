@@ -17,7 +17,7 @@ export type HostState =
   | 'broker-error'
   | 'network-error';
 
-type PosePacket = Extract<Packet, { type: 'pose' }>;
+type StatePacket = Extract<Packet, { type: 'pose' | 'input' }>;
 
 interface Session {
   conn: DataConnection;
@@ -32,17 +32,20 @@ interface Session {
 export interface HostHandlers {
   onState: (state: HostState) => void;
   /** Only ever newer than the previous one. */
-  onPose: (packet: PosePacket) => void;
+  onPacket: (packet: StatePacket) => void;
   onEvent: (event: ControllerEvent) => void;
 }
 
 /** The PC's side of the connection. Accepts one controller at a time. */
 export class ControllerHost {
-  readonly id = crypto.randomUUID();
   private readonly peer: Peer;
   private session: Session | null = null;
 
-  constructor(private readonly handlers: HostHandlers) {
+  /** A fixed `id` lets a phone come back without a new QR code. Keep it unguessable. */
+  constructor(
+    private readonly handlers: HostHandlers,
+    readonly id: string = crypto.randomUUID(),
+  ) {
     handlers.onState('starting');
     this.peer = new Peer(this.id, {
       config: { iceServers: config.link.iceServers },
@@ -142,8 +145,8 @@ export class ControllerHost {
         const now = performance.now();
         session.lastHeard = now;
         if (packet.type === 'echo') metrics.addRoundTrip(now, now - packet.time);
-        else if (packet.type === 'pose' && metrics.addPose(now, packet.seq)) {
-          this.handlers.onPose(packet);
+        else if ('seq' in packet && metrics.addPose(now, packet.seq)) {
+          this.handlers.onPacket(packet);
         }
       });
       let pingId = 0;
