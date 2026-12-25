@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Phone sensor check</title>
+  </head>
+  <body>
+    <h1>Phone sensor check</h1>
+    <p id="message" role="alert" hidden></p>
+    <button id="start" type="button">Start</button>
+    <main id="readings" hidden>
+      <p class="note">Keep turning the phone while you read the numbers. Chrome sends fewer updates when it is still.</p>
+      <dl>
+        <dt>Gyroscope</dt><dd id="gyro">Checking…</dd>
+        <dt>Sensor source</dt><dd id="source">Checking…</dd>
+        <dt>Updates per second</dt><dd id="rate">–</dd>
+        <dt>Longest gap, last 5 s</dt><dd id="gap">–</dd>
+      </dl>
+      <dl>
+        <dt>Turn (alpha)</dt><dd id="alpha">–</dd>
+        <dt>Tilt forward/back (beta)</dt><dd id="beta">–</dd>
+        <dt>Tilt left/right (gamma)</dt><dd id="gamma">–</dd>
+        <dt>Quaternion x, y, z, w</dt><dd id="quaternion">–</dd>
+      </dl>
+      <p class="note">Turn and left/right tilt can jump when the phone is upright. That is normal for these angles.</p>
+    </main>
+    <script type="module" src="/src/controller/main.ts"></script>
+  </body>
+</html>
