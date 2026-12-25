@@ -32,16 +32,36 @@ export interface TouchLayout {
   /** Echoed in input packets, so that buttons from an old layout are ignored. 0 to 255. */
   id: number;
   orientation: 'portrait' | 'landscape';
-  /** Where a thumb can start the stick, in percent of the screen. */
-  stick: { left: number; top: number; width: number; height: number };
+  /** The thumb stick. Null for none. */
+  stick: TouchStick | null;
   buttons: TouchButton[];
+  /** The thumb can slide from one button to the next without lifting. */
+  slide: boolean;
+  /** What counts as a flick, in degrees per second and m/s². Null turns flicks off. */
+  flick: MotionPeak | null;
+}
+
+export interface TouchStick {
+  /** Where a thumb can start the stick, in percent of the screen. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Travel from the centre to full tilt, in CSS pixels. */
+  radius: number;
+  /** The centre trails behind a thumb that moves too far, so that turning back is instant. */
+  follow: boolean;
+  /** A quick tap counts as one more button, whose bit comes after those of `buttons`. */
+  tap: boolean;
 }
 
 /** PC to phone. `busy` turns a controller away because another one is in use. */
 export type HostEvent =
   | { type: 'busy' }
   | { type: 'mode'; mode: Mode }
-  | { type: 'layout'; layout: TouchLayout };
+  | { type: 'layout'; layout: TouchLayout }
+  /** A short vibration, to confirm a gesture. */
+  | { type: 'buzz' };
 
 type Quat = [number, number, number, number];
 
@@ -144,7 +164,7 @@ export function decodeControllerEvent(data: unknown): ControllerEvent | null {
 
 export function decodeHostEvent(data: unknown): HostEvent | null {
   const event = data as Record<string, unknown> | null;
-  if (event?.type === 'busy') return { type: 'busy' };
+  if (event?.type === 'busy' || event?.type === 'buzz') return { type: event.type };
   if (event?.type === 'layout') return decodeLayout(event.layout);
   if (event?.type !== 'mode') return null;
   const { mode } = event;
@@ -157,11 +177,14 @@ function decodeLayout(data: unknown): HostEvent | null {
   const numbers = (...values: unknown[]) => values.every(Number.isFinite);
   const valid =
     !!layout &&
-    !!stick &&
-    numbers(layout.id, stick.left, stick.top, stick.width, stick.height) &&
+    numbers(layout.id) &&
+    (stick === null ||
+      (!!stick && numbers(stick.left, stick.top, stick.width, stick.height, stick.radius))) &&
+    (layout.flick === null ||
+      numbers(layout.flick?.rotation, layout.flick?.acceleration)) &&
     (layout.orientation === 'portrait' || layout.orientation === 'landscape') &&
     Array.isArray(layout.buttons) &&
-    layout.buttons.length <= 16 &&
+    layout.buttons.length <= 15 &&
     layout.buttons.every((b) => typeof b?.label === 'string' && numbers(b.x, b.y, b.size));
   return valid ? { type: 'layout', layout } : null;
 }

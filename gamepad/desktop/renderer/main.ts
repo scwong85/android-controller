@@ -62,7 +62,9 @@ let shown: PadState | null = null;
 
 function refreshPad(): void {
   const now = performance.now();
+  const tilts = mapper.tiltCount;
   shown = mapper.update(now);
+  if (mapper.tiltCount !== tilts) host.send({ type: 'buzz' });
   if (now < testUntil) shown = { ...shown, pressed: ['A'] };
   window.pad.send(shown);
 }
@@ -88,9 +90,12 @@ select.value = stored('profile', () => PROFILES[0].id);
 const tiltScale = el<HTMLInputElement>('tilt-scale');
 const applyTiltScale = () => {
   mapper.tiltScale = Number(tiltScale.value) / 100;
-  el('tilt-scale-value').textContent = mapper.profile.tilts
-    .map((t) => `${t.direction} ${Math.round(t.angle * mapper.tiltScale)}°`)
-    .join(', ');
+  const { tilts, tiltStick } = mapper.profile;
+  const angle = (value: number) => `${Math.round(value * mapper.tiltScale)}°`;
+  el('tilt-scale-value').textContent = [
+    ...(tiltStick ? [`full speed ${angle(tiltStick.full)}`] : []),
+    ...tilts.map((t) => `${t.direction} ${angle(t.angle)}`),
+  ].join(', ');
 };
 const applyProfile = () => {
   const profile = PROFILES.find((p) => p.id === select.value) ?? PROFILES[0];

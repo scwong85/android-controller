@@ -1,4 +1,5 @@
 import { config } from '../shared/config';
+import type { MotionPeak } from '../shared/protocol';
 
 /** Magnitudes: rotation in degrees per second, acceleration in m/s² without gravity. */
 export interface MotionSample {
@@ -13,12 +14,19 @@ export class FlickDetector {
   private acceleratedAt = -Infinity;
   private flickedAt = -Infinity;
 
+  constructor(
+    private readonly minimum: MotionPeak = {
+      rotation: config.flick.minRotation,
+      acceleration: config.flick.minAcceleration,
+    },
+  ) {}
+
   /** True once per flick. */
   push({ time, rotation, acceleration }: MotionSample): boolean {
     const c = config.flick;
     if (time - this.flickedAt < c.cooldownMs) return false;
-    if (rotation > c.minRotation) this.rotatedAt = time;
-    if (acceleration > c.minAcceleration) this.acceleratedAt = time;
+    if (rotation > this.minimum.rotation) this.rotatedAt = time;
+    if (acceleration > this.minimum.acceleration) this.acceleratedAt = time;
     if (time - this.rotatedAt > c.coincidenceMs) return false;
     if (time - this.acceleratedAt > c.coincidenceMs) return false;
     this.flickedAt = time;

@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Mapper, NEUTRAL_PAD, type PadButton } from '../gamepad/shared/mapping';
+import { Mapper, NEUTRAL_PAD, type PadButton, type Profile } from '../gamepad/shared/mapping';
 import { PROFILES } from '../gamepad/shared/profiles';
 import { config } from '../src/shared/config';
 import {
@@ -18,7 +18,17 @@ function hold(lean: number, clockwise = 0, roll = 0): GamepadInput['q'] {
   return [q.x, q.y, q.z, q.w];
 }
 
-const [twoHands, oneHand] = PROFILES;
+const [twoHands, tiltMove, thumbMove] = PROFILES;
+/** Plain gestures, independent of how the game profiles are tuned. */
+const gestures: Profile = {
+  ...thumbMove,
+  flick: 'A',
+  tilts: [
+    { direction: 'right', angle: 18, button: 'X' },
+    { direction: 'left', angle: 18, button: 'Y' },
+    { direction: 'forward', angle: 30, button: 'B' },
+  ],
+};
 const LEAN = 50;
 
 describe('Mapper', () => {
@@ -37,7 +47,7 @@ describe('Mapper', () => {
     return pressed;
   };
 
-  const start = (profile = oneHand) => {
+  const start = (profile = gestures) => {
     mapper = new Mapper(profile);
     now = 1000;
     input = { q: hold(LEAN), stick: [0, 0], buttons: 0, flicks: 7, layoutId: profile.layout.id };
@@ -105,6 +115,43 @@ describe('Mapper', () => {
     expect(stick(-0.5, 0)[0]).toBeLessThan(0);
   });
 
+  it('can toggle a button with a tilt', () => {
+    start(thumbMove);
+    const right = { q: hold(LEAN, 0, 40) };
+    const back = { q: hold(LEAN) };
+    expect(play(right)).toEqual(['X']);
+    expect(play(back)).toEqual(['X']);
+    expect(play(right)).toEqual([]);
+    expect(play(back)).toEqual([]);
+    expect(mapper.tiltCount).toBe(2);
+    play(right);
+    mapper.setNeutral();
+    expect(play(right)).toEqual([]);
+  });
+
+  it('maps a tap on the stick', () => {
+    start(thumbMove);
+    expect(play({ buttons: 1 << thumbMove.layout.buttons.length }, 50)).toEqual(['A']);
+  });
+
+  it('moves by tilting, evenly in all directions', () => {
+    start(tiltMove);
+    const stick = (q: GamepadInput['q']) => {
+      play({ q }, 20);
+      return mapper.update(now).left;
+    };
+    expect(stick(hold(LEAN + 3))).toEqual([0, 0]);
+    expect(stick(hold(LEAN - 25))[1]).toBeCloseTo(1, 1);
+    expect(stick(hold(LEAN + 25))[1]).toBeCloseTo(-1, 1);
+    expect(stick(hold(LEAN, 0, 25))[0]).toBeGreaterThan(0.95);
+    expect(stick(hold(LEAN, 0, -25))[0]).toBeLessThan(-0.95);
+    const half = (5 + 16) / 2;
+    expect(stick(hold(LEAN - half))[1]).toBeCloseTo(0.5, 2);
+    expect(stick(hold(LEAN, 0, half))[0]).toBeCloseTo(0.5, 1);
+    mapper.reset();
+    expect(stick(hold(LEAN - 25))).toEqual([0, 0]);
+  });
+
   it('lets go of everything when the phone goes quiet', () => {
     play({ q: hold(LEAN, 0, 40), stick: [1, 0], buttons: 1 });
     expect(mapper.update(now).pressed).not.toEqual([]);
@@ -116,7 +163,7 @@ describe('profiles', () => {
   it('have distinct layouts that the phone accepts', () => {
     expect(new Set(PROFILES.map((p) => p.layout.id)).size).toBe(PROFILES.length);
     for (const { layout, touch } of PROFILES) {
-      expect(touch).toHaveLength(layout.buttons.length);
+      expect(touch).toHaveLength(layout.buttons.length + (layout.stick?.tap ? 1 : 0));
       const event = { type: 'layout', layout };
       expect(decodeHostEvent(JSON.parse(JSON.stringify(event)))).toEqual(event);
     }

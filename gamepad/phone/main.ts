@@ -20,6 +20,9 @@ const pose = new Quaternion();
 let flicks = 0;
 let sentAt = 0;
 
+/** Null while the layout does not use flicks. */
+let detector: FlickDetector | null = null;
+
 const pad = new TouchPad(() => sendInput());
 
 const link = new ControllerLink(hostId, false, onState, onEvent);
@@ -48,7 +51,9 @@ function onState(state: LinkState): void {
 }
 
 function onEvent(event: HostEvent): void {
+  if (event.type === 'buzz') navigator.vibrate?.(config.gamepad.buzzMs);
   if (event.type !== 'layout') return;
+  detector = event.layout.flick && new FlickDetector(event.layout.flick);
   pad.setLayout(event.layout);
   el('setup').hidden = true;
   el('pad').hidden = false;
@@ -70,10 +75,9 @@ function startSensors(): void {
     onSource: () => {},
     onFail: () => showMessage('message', 'No motion sensor. The stick and buttons still work.'),
   });
-  const detector = new FlickDetector();
   startMotion(
     (sample) => {
-      if (!detector.push(sample)) return;
+      if (!detector?.push(sample)) return;
       flicks = (flicks + 1) % 256;
       sendInput();
       navigator.vibrate?.(config.flick.vibrateMs);

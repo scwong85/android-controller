@@ -25,13 +25,18 @@ export interface Profile {
   /** Shown in the PC app. */
   notes: string;
   layout: TouchLayout;
-  /** Pad button for each layout button, in the same order. */
+  /** Pad button for each layout button, in the same order, then one for a tap on the stick. */
   touch: PadButton[];
   stick: 'left' | 'right';
+  /** Moves the stick by tilting instead, from `dead` degrees to full at `full` degrees. */
+  tiltStick: { dead: number; full: number } | null;
   /** Pressed briefly by a flick. */
   flick: PadButton | null;
-  /** Held while the phone is tilted at least `angle` degrees from neutral. */
-  tilts: { direction: TiltDirection; angle: number; button: PadButton }[];
+  /**
+   * Pressed while the phone is tilted at least `angle` degrees from neutral. With `toggle`,
+   * one tilt starts the press and the next one ends it.
+   */
+  tilts: { direction: TiltDirection; angle: number; button: PadButton; toggle?: boolean }[];
 }
 
 /** Tilt in degrees. `forward` is null when the phone lies on its side and it is unclear. */
@@ -60,10 +65,12 @@ export class Mapper {
   private neutral: Tilt | null = null;
   private flicks: number | null = null;
   private flickedAt = -Infinity;
-  private tilts: { held: boolean; since: number | null }[];
+  /** Tilt gestures so far. */
+  tiltCount = 0;
+  private tilts: { held: boolean; on: boolean; since: number | null }[];
 
   constructor(readonly profile: Profile) {
-    this.tilts = profile.tilts.map(() => ({ held: false, since: null }));
+    this.tilts = profile.tilts.map(() => ({ held: false, on: false, since: null }));
   }
 
   /** Takes the current hold as neutral. Tilts do nothing before the first call. */
@@ -121,10 +128,10 @@ export class Mapper {
     }
     if (profile.flick && now - this.flickedAt < config.gamepad.flickPressMs) pressed.add(profile.flick);
     profile.tilts.forEach(({ button }, i) => {
-      if (this.tilts[i].held) pressed.add(button);
+      if (this.tilts[i].on) pressed.add(button);
     });
 
-    const stick = shapeStick(input.stick);
+    const stick = profile.tiltStick ? this.tiltToStick(profile.tiltStick) : shapeStick(input.stick);
     return {
       pressed: PAD_BUTTONS.filter((b) => pressed.has(b)),
       left: profile.stick === 'left' ? stick : [0, 0],
@@ -132,9 +139,23 @@ export class Mapper {
     };
   }
 
+  private tiltToStick({ dead, full }: { dead: number; full: number }): [number, number] {
+    const { tilt, neutral } = this;
+    if (!tilt || !neutral) return [0, 0];
+    // Gravity shows less of a wrist roll the further the phone leans back, so make up for it.
+    const flatness = Math.cos(MathUtils.degToRad(neutral.forward ?? 0));
+    const x = tilt.right / Math.max(0.5, Math.abs(flatness));
+    const y = tilt.forward ?? 0;
+    const angle = Math.hypot(x, y);
+    const start = dead * this.tiltScale;
+    if (angle <= start) return [0, 0];
+    const amount = Math.min(1, (angle - start) / (full * this.tiltScale - start));
+    return [(x / angle) * amount, (y / angle) * amount];
+  }
+
   private releaseTilts(): void {
     for (const tilt of this.tilts) {
-      tilt.held = false;
+      tilt.held = tilt.on = false;
       tilt.since = null;
     }
   }
@@ -144,7 +165,7 @@ export class Mapper {
     if (!tilt) return;
     const { flickFreezeMs, tiltDwellMs, tiltRelease } = config.gamepad;
     const frozen = now - this.flickedAt < flickFreezeMs;
-    this.profile.tilts.forEach(({ direction, angle }, i) => {
+    this.profile.tilts.forEach(({ direction, angle, toggle }, i) => {
       const state = this.tilts[i];
       const sideways = direction === 'left' || direction === 'right';
       const value = sideways ? tilt.right : tilt.forward;
@@ -158,9 +179,14 @@ export class Mapper {
         state.held = amount > limit * tiltRelease;
       } else if (amount > limit) {
         state.since ??= now;
-        if (now - state.since >= tiltDwellMs) state.held = true;
+        if (now - state.since >= tiltDwellMs) {
+          state.held = true;
+          state.on = !state.on;
+          this.tiltCount++;
+        }
       }
       if (state.held || amount <= limit) state.since = null;
+      if (!toggle) state.on = state.held;
     });
   }
 }

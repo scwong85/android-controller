@@ -21,6 +21,12 @@ describe('FlickDetector', () => {
     expect(detect([500, 20, 1], [150, 700, 25], [500, 20, 1])).toBe(1);
   });
 
+  it('can use easier thresholds', () => {
+    const sample = { time: 1000, rotation: 300, acceleration: 8 };
+    expect(new FlickDetector().push(sample)).toBe(false);
+    expect(new FlickDetector({ rotation: 260, acceleration: 7 }).push(sample)).toBe(true);
+  });
+
   it('needs both rotation and acceleration', () => {
     expect(detect([500, 700, 5])).toBe(0);
     expect(detect([500, 100, 25])).toBe(0);

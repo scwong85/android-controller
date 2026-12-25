@@ -99,11 +99,13 @@ export const config = {
     silenceMs: 300,
     /** How often the PC app refreshes the virtual pad. */
     refreshMs: 8,
-    /** Stick travel from the centre, in CSS pixels. */
-    stickRadius: 60,
     stickDeadZone: 0.12,
-    /** How long a flick presses its button. */
+    /** How long a flick or a tap on the stick presses its button. */
     flickPressMs: 100,
+    /** A touch on the stick shorter and stiller than this is a tap. */
+    tapMs: 200,
+    tapMovePx: 12,
+    buzzMs: 25,
     /** Ignore tilt changes this long after a flick, which tilts the phone too. */
     flickFreezeMs: 300,
     /** A tilt must last this long, so that the start of a flick does not count. */

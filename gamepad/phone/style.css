@@ -4,7 +4,8 @@
 }
 #stick-zone { position: absolute; border-radius: 1rem; background: #1c232b; }
 #stick {
-  position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px;
+  position: absolute; left: 50%; top: 50%; width: calc(2 * var(--radius)); height: calc(2 * var(--radius));
+  transform: translate(-50%, -50%);
   border: 2px solid #5d6875; border-radius: 50%; box-sizing: border-box; pointer-events: none;
 }
 #knob {
@@ -23,5 +24,7 @@
   position: absolute; left: 50%; top: 2%; transform: translateX(-50%); width: auto;
   padding: 0.5rem 0.8rem; font-size: 0.75rem; color: inherit; background: #2b343e;
 }
+/* Within reach of the thumb when there is no stick there. */
+#stick-zone[hidden] ~ #recenter { top: auto; bottom: 2%; }
 #neutral { position: absolute; inset: 0; border-radius: 0; font-size: 1.3rem; padding: 2rem; }
 #neutral small { display: block; margin-top: 1rem; font-size: 0.85rem; font-weight: 400; }
