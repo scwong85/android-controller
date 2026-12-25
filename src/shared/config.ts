@@ -89,5 +89,7 @@ export const config = {
     minDetected: 18,
     maxFalse: 2,
   },
+  /** Pass criteria not listed with their own test above. */
+  pass: { totalDelayMs: 100, driftDeg: 10, driftSeconds: 120 },
   mock: { frequencyHz: 60, flickEveryMs: 2500 },
 } as const;

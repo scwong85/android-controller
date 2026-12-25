@@ -4,6 +4,7 @@ import { el, show } from '../shared/dom';
 import type { MotionPeak } from '../shared/protocol';
 import { SteeringInput } from '../shared/steering';
 import { FlickTest } from './flick-test';
+import type { Results } from './report';
 import { SteeringRun } from './steering-run';
 import { SteeringView } from './steering-view';
 import { TossView } from './toss-view';
@@ -20,6 +21,8 @@ export class SteeringMode {
   readonly input = new SteeringInput();
   private run: SteeringRun | null = null;
   private hint = '';
+  /** The finished run with the most clean gates. */
+  best: Results['steering'] = null;
 
   /** Takes the current hold as straight ahead and starts a new run. */
   start(orientation: Quaternion): void {
@@ -35,7 +38,18 @@ export class SteeringMode {
   update(dtMs: number, orientation: Quaternion, connected: boolean): void {
     const { input, run } = this;
     input.update(orientation);
-    if (connected) run?.step(dtMs, input.value);
+    if (connected && run && !run.done) {
+      run.step(dtMs, input.value);
+      if (run.done && run.count('clean') >= (this.best?.clean ?? 0)) {
+        this.best = {
+          gates: run.gates.length,
+          clean: run.count('clean'),
+          hit: run.count('hit'),
+          missed: run.count('missed'),
+          sensitivity: input.sensitivity,
+        };
+      }
+    }
     this.view.update();
 
     if (input.reliable && this.hint) this.hint = '';
@@ -58,6 +72,8 @@ export class TossMode {
   readonly view = new TossView();
   private test: FlickTest | null = null;
   private throws = 0;
+  /** The latest finished test. */
+  result: Results['flicks'] = null;
   private peaks: ({ at: number } & MotionPeak)[] = [];
 
   /** Ignored during a test, because the button is easily touched while flicking. */
@@ -85,6 +101,10 @@ export class TossMode {
   update(now: number, dtMs: number, connected: boolean): void {
     const { test } = this;
     test?.update(now);
+    if (test?.phase === 'done') {
+      const { prompts, detected, falseThrows, misses } = test;
+      this.result = { prompts, detected, falseThrows, misses };
+    }
     this.view.update(dtMs);
 
     if (!connected || !test) overlay('');

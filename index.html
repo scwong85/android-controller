@@ -27,6 +27,11 @@
     <section data-for="rotation">
       <p class="note">Hold the phone flat or upright in portrait, with its top edge or back towards the monitor, and tap Recenter on it or here.</p>
       <button id="recenter" type="button">Recenter</button>
+      <p class="note">Drift check: mark a spot, recenter with the phone on it, and move the phone around for 2 minutes. Put it back exactly, then record.</p>
+      <button id="record-drift" type="button">Record drift</button>
+      <dl>
+        <dt>Drift since recentering</dt><dd id="drift">–</dd>
+      </dl>
     </section>
     <section data-for="steering" hidden>
       <p class="note">Hold the phone sideways like a steering wheel, screen towards you. Tap its button to set straight ahead and start. Drive between the cones.</p>
@@ -63,6 +68,20 @@
       <dt>Lost packets</dt><dd id="lost">–</dd>
       <dt>Route (PC / phone)</dt><dd id="route">–</dd>
     </dl>
+    <details>
+      <summary>Results</summary>
+      <p class="note">Total delay: film the phone and monitor together in slow motion. Count the frames from the phone moving to the model moving.</p>
+      <label for="delay-frames">Frames counted</label>
+      <input id="delay-frames" type="number" min="0" />
+      <label for="delay-fps">Camera frames per second</label>
+      <input id="delay-fps" type="number" min="1" value="240" />
+      <dl>
+        <dt>Total delay</dt><dd id="delay">–</dd>
+      </dl>
+      <button id="copy" type="button">Copy results as Markdown</button>
+      <p id="copied" class="note" role="status"></p>
+      <textarea id="report" rows="10" readonly hidden aria-label="Results as Markdown"></textarea>
+    </details>
     <p class="note">Version <span id="build"></span></p>
     </div>
     <div class="stage">

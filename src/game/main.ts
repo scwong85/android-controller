@@ -7,6 +7,7 @@ import { ControllerHost, type HostState } from './host';
 import { SteeringMode, TossMode } from './modes';
 import { PhoneView } from './phone-view';
 import { PoseTracker } from './pose-tracker';
+import { buildReport, delayMs, type Results } from './report';
 import { Stage } from './stage';
 
 const STATE_TEXT: Record<HostState, string> = {
@@ -25,6 +26,13 @@ const ERROR_TEXT: Partial<Record<HostState, string>> = {
   'network-error':
     'The phone and this PC could not reach each other. Guest networks and some routers block ' +
     'this. Put both on the same normal Wi-Fi network, turn off any VPN, then try again on the phone.',
+};
+
+const results: Pick<Results, 'link' | 'route' | 'mock' | 'drift'> = {
+  link: null,
+  route: null,
+  mock: false,
+  drift: null,
 };
 
 let state: HostState = 'starting';
@@ -128,6 +136,10 @@ setInterval(() => {
   const { metrics } = host;
   if (!metrics) return;
   const m = metrics.read(performance.now());
+  // Kept after a disconnect, for the report.
+  results.link = m;
+  results.route = metrics.route && describeRoute(metrics.route);
+  results.mock = host.isMock;
   const fast = m.medianMs !== null && m.medianMs < config.link.targetRoundTripMs;
   show('median', ms(m.medianMs), m.medianMs === null ? 'none' : fast ? 'good' : 'bad');
   show('p95', ms(m.p95Ms));
@@ -160,6 +172,47 @@ const applySensitivity = () => {
 };
 sensitivity.addEventListener('input', applySensitivity);
 applySensitivity();
+
+el('record-drift').addEventListener('click', () => {
+  const degrees = tracker.headingOffset;
+  if (degrees === null || state !== 'connected') return;
+  results.drift = { degrees, seconds: (performance.now() - tracker.recenteredAt) / 1000 };
+  show('drift', `${Math.abs(degrees).toFixed(1)}° after ${results.drift.seconds.toFixed(0)} s`);
+});
+
+function readDelay(): Results['delay'] {
+  const frames = el<HTMLInputElement>('delay-frames').valueAsNumber;
+  const fps = el<HTMLInputElement>('delay-fps').valueAsNumber;
+  return frames >= 0 && fps > 0 ? { frames, fps } : null;
+}
+
+for (const id of ['delay-frames', 'delay-fps']) {
+  el(id).addEventListener('input', () => {
+    const delay = readDelay();
+    show('delay', delay ? `${delayMs(delay).toFixed(0)} ms` : '–');
+  });
+}
+
+el('copy').addEventListener('click', () => {
+  const report = buildReport({
+    ...results,
+    version: __BUILD__,
+    delay: readDelay(),
+    flicks: toss.result,
+    steering: steering.best,
+    smoothingMs: tracker.tauMs,
+  });
+  const box = el<HTMLTextAreaElement>('report');
+  box.value = report;
+  box.hidden = false;
+  navigator.clipboard.writeText(report).then(
+    () => (el('copied').textContent = 'Copied.'),
+    () => {
+      box.select();
+      el('copied').textContent = 'Copying was blocked. Copy the selected text instead.';
+    },
+  );
+});
 
 let lastFrame = performance.now();
 const frame = (now: number) => {

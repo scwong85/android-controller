@@ -31,6 +31,15 @@ describe('PoseTracker', () => {
     expect(degreesFrom(t.update(1), 0)).toBeCloseTo(0, 3);
   });
 
+  it('reports how far the phone has turned since recentering', () => {
+    const t = new PoseTracker();
+    expect(t.headingOffset).toBeNull();
+    push(t, flat(100));
+    expect(t.headingOffset).toBeCloseTo(0, 4);
+    push(t, flat(92));
+    expect(t.headingOffset).toBeCloseTo(-8, 4);
+  });
+
   it('does nothing harmful before the first pose', () => {
     const t = new PoseTracker();
     t.recenter();

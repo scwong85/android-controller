@@ -2,7 +2,7 @@
 
 A small test of whether an old Android phone feels good enough as a motion controller for a browser game. See [PLAN.md](PLAN.md) for the plan and pass criteria.
 
-**Status:** milestone 4 (steering and tossing) is built and waiting for results from a real phone.
+**Status:** all five milestones are built. See [RESULTS.md](RESULTS.md) for the findings.
 
 Open https://scwong85.github.io/android-controller/ on the PC and scan its QR code with the phone. Add `&mock=1` before the `#` in the phone address to send generated movement instead of sensor data.
 
@@ -11,6 +11,7 @@ Open https://scwong85.github.io/android-controller/ on the PC and scan its QR co
 | 1. Sensor check | Passed on a OnePlus Nord: gyroscope present, RelativeOrientationSensor, 59 updates per second, longest gap 28 ms |
 | 2. Connection | Passed: round trip median 7.0 ms, 95th percentile 17.9 ms, 59 poses per second, 0 of 3410 lost, direct local route |
 | 3. Rotation | Passed: all directions correct, recenter works |
+| 4. Mini-tests | Reported as going well. No figures recorded yet |
 
 ## Development
 

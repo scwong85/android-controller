@@ -1,4 +1,4 @@
-import { Quaternion } from 'three';
+import { MathUtils, Quaternion } from 'three';
 import { config } from '../shared/config';
 import { headingOf, removeHeading, smoothingFactor, toYUp } from '../shared/pose';
 
@@ -6,6 +6,8 @@ import { headingOf, removeHeading, smoothingFactor, toYUp } from '../shared/pose
 export class PoseTracker {
   tauMs: number = config.smoothing.defaultTauMs;
   private latest: Quaternion | null = null;
+  /** When the heading was last set, on the `performance.now()` clock. */
+  recenteredAt = 0;
   private yaw0: number | null = null;
   private snap = true;
   private readonly shown = new Quaternion();
@@ -28,7 +30,15 @@ export class PoseTracker {
     const heading = this.latest && headingOf(this.latest);
     if (heading === null) return;
     this.yaw0 = heading;
+    this.recenteredAt = performance.now();
     this.snap = true;
+  }
+
+  /** Degrees turned since recentering, positive to the left. Null if unknown. */
+  get headingOffset(): number | null {
+    if (!this.latest || this.yaw0 === null) return null;
+    const heading = headingOf(removeHeading(this.latest, this.yaw0));
+    return heading === null ? null : MathUtils.radToDeg(heading);
   }
 
   /** Advances the smoothing. The result is reused between calls. */

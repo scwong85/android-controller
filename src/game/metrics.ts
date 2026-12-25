@@ -4,6 +4,15 @@ import { percentile } from '../shared/percentile';
 import { RateMeter } from '../shared/rate-meter';
 import { SequenceTracker } from '../shared/sequence';
 
+export interface LinkReading {
+  medianMs: number | null;
+  p95Ms: number | null;
+  posesPerSecond: number | null;
+  longestGapMs: number | null;
+  lost: number;
+  expected: number;
+}
+
 /** Measurements for one connection. */
 export class LinkMetrics {
   private readonly poses = new RateMeter(config.stats.rateWindowMs, config.stats.gapWindowMs);
@@ -35,7 +44,7 @@ export class LinkMetrics {
     this.roundTrips.push({ at: now, ms });
   }
 
-  read(now: number) {
+  read(now: number): LinkReading {
     this.roundTrips = this.roundTrips.filter((r) => r.at > now - config.stats.pingWindowMs);
     const ms = this.roundTrips.map((r) => r.ms);
     return {
