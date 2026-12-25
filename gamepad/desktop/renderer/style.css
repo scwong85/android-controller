@@ -6,3 +6,8 @@ select {
 }
 input[type='range'] { width: 100%; }
 #pressed { min-height: 2.9em; }
+#stick-view {
+  width: 90px; height: 90px; margin: 0 auto 1rem; border: 2px solid #5d6875; border-radius: 50%;
+  display: grid; place-items: center;
+}
+#stick-dot { width: 18px; height: 18px; border-radius: 50%; background: #8ec5ff; }

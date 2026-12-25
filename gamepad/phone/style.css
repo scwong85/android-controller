@@ -20,11 +20,14 @@
 .pad-button small { font-size: 0.65rem; font-weight: 400; color: #a9b4bf; }
 .pad-button.down { color: #0c1116; background: #8ec5ff; }
 .pad-button.down small { color: inherit; }
-#recenter {
-  position: absolute; left: 50%; top: 2%; transform: translateX(-50%); width: auto;
-  padding: 0.5rem 0.8rem; font-size: 0.75rem; color: inherit; background: #2b343e;
+#tools {
+  position: absolute; left: 50%; top: 2%; transform: translateX(-50%); display: flex; gap: 0.5rem;
+}
+#tools button {
+  width: auto; margin: 0; padding: 0.6rem 0.8rem; font-size: 0.75rem; white-space: nowrap;
+  color: inherit; background: #2b343e;
 }
 /* Within reach of the thumb when there is no stick there. */
-#stick-zone[hidden] ~ #recenter { top: auto; bottom: 2%; }
+#stick-zone[hidden] ~ #tools { top: auto; bottom: 2%; }
 #neutral { position: absolute; inset: 0; border-radius: 0; font-size: 1.3rem; padding: 2rem; }
 #neutral small { display: block; margin-top: 1rem; font-size: 0.85rem; font-weight: 400; }

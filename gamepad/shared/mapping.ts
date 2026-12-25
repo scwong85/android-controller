@@ -1,6 +1,14 @@
-import { MathUtils, Quaternion, Vector3 } from 'three';
+import { MathUtils, type Vector3 } from 'three';
 import { config } from '../../src/shared/config';
-import type { GamepadInput, TouchLayout } from '../../src/shared/protocol';
+import type { GamepadInput, TeachStep, TouchLayout } from '../../src/shared/protocol';
+import {
+  areUsable,
+  defaultDirections,
+  tiltBetween,
+  tiltToStick,
+  upVector,
+  type Directions,
+} from './tilt-stick';
 
 export const PAD_BUTTONS = [
   'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right',
@@ -28,8 +36,8 @@ export interface Profile {
   /** Pad button for each layout button, in the same order, then one for a tap on the stick. */
   touch: PadButton[];
   stick: 'left' | 'right';
-  /** Moves the stick by tilting instead, from `dead` degrees to full at `full` degrees. */
-  tiltStick: { dead: number; full: number } | null;
+  /** Moves the stick by tilting instead. Until taught, `full` degrees give full speed. */
+  tiltStick: { full: number } | null;
   /** Pressed briefly by a flick. */
   flick: PadButton | null;
   /**
@@ -47,7 +55,7 @@ export interface Tilt {
 
 /** Lean of the screen, from gravity alone, so it does not drift. */
 function lean(q: GamepadInput['q']): Tilt {
-  const up = new Vector3(0, 0, 1).applyQuaternion(new Quaternion(...q).normalize().invert());
+  const up = upVector(q);
   return {
     right: MathUtils.radToDeg(Math.asin(MathUtils.clamp(-up.x, -1, 1))),
     forward: Math.hypot(up.y, up.z) < 0.3 ? null : -MathUtils.radToDeg(Math.atan2(up.y, up.z)),
@@ -60,6 +68,10 @@ const wrap = (degrees: number) => MathUtils.euclideanModulo(degrees + 180, 360) 
 export class Mapper {
   /** Multiplies the tilt angles of the profile. */
   tiltScale = 1;
+  /** What the user showed for moving by tilt. */
+  directions: Directions | null = null;
+  private teaching: Partial<Directions> | null = null;
+  private neutralUp: Vector3 | null = null;
   private input: GamepadInput | null = null;
   private heardAt = -Infinity;
   private neutral: Tilt | null = null;
@@ -75,7 +87,10 @@ export class Mapper {
 
   /** Takes the current hold as neutral. Tilts do nothing before the first call. */
   setNeutral(): void {
-    if (this.input) this.neutral = lean(this.input.q);
+    if (this.input) {
+      this.neutral = lean(this.input.q);
+      this.neutralUp = upVector(this.input.q);
+    }
     this.releaseTilts();
   }
 
@@ -84,13 +99,31 @@ export class Mapper {
     this.input = null;
     this.heardAt = -Infinity;
     this.neutral = null;
+    this.neutralUp = null;
+    this.teaching = null;
     this.flicks = null;
     this.flickedAt = -Infinity;
     this.releaseTilts();
   }
 
-  get hasNeutral(): boolean {
-    return this.neutral !== null;
+  /**
+   * Records the current tilt for a direction. The stick rests from `start` to the last one.
+   * Then returns whether the directions are usable, and uses them if so.
+   */
+  teach(step: TeachStep): boolean | null {
+    if (step === 'start') {
+      this.teaching = {};
+      return null;
+    }
+    if (!this.teaching || !this.input || !this.neutralUp) return null;
+    this.teaching[step] = tiltBetween(this.neutralUp, upVector(this.input.q));
+    const { up, right, down, left } = this.teaching;
+    if (!up || !right || !down || !left) return null;
+    this.teaching = null;
+    const directions = { up, right, down, left };
+    if (!areUsable(directions)) return false;
+    this.directions = directions;
+    return true;
   }
 
   /** Tilt from neutral. */
@@ -131,7 +164,9 @@ export class Mapper {
       if (this.tilts[i].on) pressed.add(button);
     });
 
-    const stick = profile.tiltStick ? this.tiltToStick(profile.tiltStick) : shapeStick(input.stick);
+    const stick = profile.tiltStick
+      ? this.stickFromTilt(profile.tiltStick.full, input)
+      : shapeStick(input.stick);
     return {
       pressed: PAD_BUTTONS.filter((b) => pressed.has(b)),
       left: profile.stick === 'left' ? stick : [0, 0],
@@ -139,18 +174,12 @@ export class Mapper {
     };
   }
 
-  private tiltToStick({ dead, full }: { dead: number; full: number }): [number, number] {
-    const { tilt, neutral } = this;
-    if (!tilt || !neutral) return [0, 0];
-    // Gravity shows less of a wrist roll the further the phone leans back, so make up for it.
-    const flatness = Math.cos(MathUtils.degToRad(neutral.forward ?? 0));
-    const x = tilt.right / Math.max(0.5, Math.abs(flatness));
-    const y = tilt.forward ?? 0;
-    const angle = Math.hypot(x, y);
-    const start = dead * this.tiltScale;
-    if (angle <= start) return [0, 0];
-    const amount = Math.min(1, (angle - start) / (full * this.tiltScale - start));
-    return [(x / angle) * amount, (y / angle) * amount];
+  private stickFromTilt(full: number, input: GamepadInput): [number, number] {
+    const neutral = this.neutralUp;
+    if (!neutral || this.teaching) return [0, 0];
+    const [right, forward] = tiltBetween(neutral, upVector(input.q));
+    const directions = this.directions ?? defaultDirections(neutral, full);
+    return tiltToStick([right / this.tiltScale, forward / this.tiltScale], directions);
   }
 
   private releaseTilts(): void {

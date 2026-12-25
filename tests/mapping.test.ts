@@ -145,11 +145,68 @@ describe('Mapper', () => {
     expect(stick(hold(LEAN + 25))[1]).toBeCloseTo(-1, 1);
     expect(stick(hold(LEAN, 0, 25))[0]).toBeGreaterThan(0.95);
     expect(stick(hold(LEAN, 0, -25))[0]).toBeLessThan(-0.95);
-    const half = (5 + 16) / 2;
-    expect(stick(hold(LEAN - half))[1]).toBeCloseTo(0.5, 2);
-    expect(stick(hold(LEAN, 0, half))[0]).toBeCloseTo(0.5, 1);
+    const part = stick(hold(LEAN - 11))[1];
+    expect(part).toBeGreaterThan(0.4);
+    expect(part).toBeLessThan(0.7);
     mapper.reset();
     expect(stick(hold(LEAN - 25))).toEqual([0, 0]);
+  });
+
+  describe('taught directions', () => {
+    const stick = (q: GamepadInput['q']) => {
+      play({ q }, 20);
+      return mapper.update(now).left;
+    };
+    const teach = (...tilts: GamepadInput['q'][]) => {
+      mapper.teach('start');
+      return (['up', 'right', 'down', 'left'] as const).map((step, i) => {
+        play({ q: tilts[i] }, 20);
+        return mapper.teach(step);
+      });
+    };
+    const expectStick = (q: GamepadInput['q'], x: number, y: number) => {
+      const got = stick(q);
+      expect(got[0]).toBeCloseTo(x, 1);
+      expect(got[1]).toBeCloseTo(y, 1);
+    };
+    beforeEach(() => start(tiltMove));
+
+    it('give exact directions for tilts that are skewed and mixed', () => {
+      // Someone whose wrist mixes leaning, rolling and turning.
+      const up = hold(LEAN - 20, 0, -12);
+      const right = hold(LEAN + 6, 10, 28);
+      const down = hold(LEAN + 22, 0, 10);
+      const left = hold(LEAN + 8, -8, -30);
+      expect(Math.abs(stick(right)[1])).toBeGreaterThan(0.25); // skewed before teaching
+      expect(teach(up, right, down, left)).toEqual([null, null, null, true]);
+      expectStick(up, 0, 1);
+      expectStick(right, 1, 0);
+      expectStick(down, 0, -1);
+      expectStick(left, -1, 0);
+      expectStick(hold(LEAN), 0, 0);
+    });
+
+    it('can be swapped, so that raising the top edge moves up', () => {
+      const down = hold(LEAN - 20);
+      const up = hold(LEAN + 20);
+      expect(teach(up, hold(LEAN, 0, 30), down, hold(LEAN, 0, -30))[3]).toBe(true);
+      expectStick(up, 0, 1);
+      expectStick(down, 0, -1);
+    });
+
+    it('are refused when too small or too alike, and the old ones stay', () => {
+      const [u, r, d, l] = [hold(LEAN - 20), hold(LEAN, 0, 30), hold(LEAN + 20), hold(LEAN, 0, -30)];
+      expect(teach(u, hold(LEAN, 0, 4), d, l)[3]).toBe(false);
+      expect(teach(u, u, d, l)[3]).toBe(false);
+      expect(mapper.directions).toBeNull();
+      expectStick(u, 0, 1);
+      expect(teach(u, r, d, l)[3]).toBe(true);
+    });
+
+    it('do not move the stick while being shown', () => {
+      mapper.teach('start');
+      expect(stick(hold(LEAN - 25))).toEqual([0, 0]);
+    });
   });
 
   it('lets go of everything when the phone goes quiet', () => {

@@ -18,10 +18,13 @@
     <div id="pad" hidden>
       <div id="stick-zone"><div id="stick"><div id="knob"></div></div></div>
       <div id="buttons"></div>
-      <button id="recenter" type="button">Set neutral</button>
+      <div id="tools">
+        <button id="recenter" type="button">Set neutral</button>
+        <button id="teach" type="button" hidden>Teach directions</button>
+      </div>
       <button id="neutral" type="button">
-        Hold the phone the way you will play, then tap here
-        <small>Hold on firmly or use a strap. A flicked phone can fly out of your hand.</small>
+        <span id="prompt"></span>
+        <small id="prompt-note"></small>
       </button>
     </div>
     <script type="module" src="./main.ts"></script>

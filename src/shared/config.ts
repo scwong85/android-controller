@@ -106,6 +106,11 @@ export const config = {
     tapMs: 200,
     tapMovePx: 12,
     buzzMs: 25,
+    /** Moving by tilt, as shares of the tilt that the user showed for a direction. */
+    tiltDeadShare: 0.2,
+    tiltFullShare: 0.6,
+    /** A shown tilt must be at least this many degrees. */
+    minTaughtTilt: 8,
     /** Ignore tilt changes this long after a flick, which tilts the phone too. */
     flickFreezeMs: 300,
     /** A tilt must last this long, so that the start of a flick does not count. */

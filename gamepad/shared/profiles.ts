@@ -3,7 +3,7 @@ import type { PadButton, Profile } from './mapping';
 
 type Placed = [button: PadButton, hint: string, x: number, y: number, size: number];
 
-interface Screen extends Omit<TouchLayout, 'stick' | 'buttons'> {
+interface Screen extends Omit<TouchLayout, 'stick' | 'buttons' | 'teach'> {
   stick: (Omit<TouchStick, 'tap'> & { tap: PadButton | null }) | null;
   buttons: Placed[];
 }
@@ -15,6 +15,8 @@ function screen({ stick, buttons, ...rest }: Screen): Pick<Profile, 'layout' | '
   return {
     layout: {
       ...rest,
+      // The PC app changes this for profiles that move by tilt.
+      teach: 'no',
       stick: stick && { ...stick, tap: stick.tap !== null },
       buttons: buttons.map(([label, hint, x, y, size]) => ({ label, hint, x, y, size })),
     },
@@ -58,7 +60,7 @@ export const PROFILES: Profile[] = [
     id: 'hades2-tilt-move',
     name: 'Hades II: one hand, tilt to move',
     notes:
-      'Phone upright. Tilt to move, further for faster. Thumb on the big buttons: hold Attack, ' +
+      'Tilt to move, the way you show the phone. Thumb on the big buttons: hold Attack, ' +
       'and slide to Dash without lifting. Turn on Autofire in the game.',
     ...screen({
       id: 3,
@@ -80,7 +82,7 @@ export const PROFILES: Profile[] = [
       ],
     }),
     stick: 'left',
-    tiltStick: { dead: 5, full: 16 },
+    tiltStick: { full: 16 },
     flick: null,
     tilts: [],
   },

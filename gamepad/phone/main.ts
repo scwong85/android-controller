@@ -7,7 +7,7 @@ import { startOrientation } from '../../src/controller/sensors';
 import { keepScreenOn } from '../../src/controller/wake-lock';
 import { config } from '../../src/shared/config';
 import { el, showMessage } from '../../src/shared/dom';
-import type { HostEvent } from '../../src/shared/protocol';
+import { TEACH_STEPS, type HostEvent, type TeachStep, type TouchLayout } from '../../src/shared/protocol';
 import { TouchPad } from './touch-pad';
 
 const Z_AXIS = new Vector3(0, 0, 1);
@@ -50,14 +50,69 @@ function onState(state: LinkState): void {
   el('setup').hidden = false;
 }
 
+/** Shows a full-screen prompt. A tap anywhere answers it. */
+function ask(text: string, note: string, onTap: () => void): void {
+  pad.releaseAll();
+  el('prompt').textContent = text;
+  el('prompt-note').textContent = note;
+  const prompt = el('neutral');
+  prompt.hidden = false;
+  prompt.onclick = () => {
+    prompt.hidden = true;
+    navigator.vibrate?.(config.gamepad.buzzMs);
+    onTap();
+  };
+}
+
+const GRIP = 'Hold on firmly or use a strap. A flicked phone can fly out of your hand.';
+let teach: TouchLayout['teach'] = 'no';
+
+function askNeutral(): void {
+  ask('Hold the phone the way you will play, then tap here', GRIP, () => {
+    link.sendEvent({ type: 'recenter' });
+    if (teach === 'now') askDirection('up');
+  });
+}
+
+/** Goes through the directions one by one. The PC answers after the last one. */
+function askDirection(step: TeachStep): void {
+  if (step === 'up') link.sendEvent({ type: 'teach', step: 'start' });
+  ask(
+    `Tilt the phone to move ${step.toUpperCase()}. Hold it there and tap.`,
+    'Use whatever tilt feels right for this direction, as far as is comfortable. Tilt it, do not just turn it flat.',
+    () => {
+      link.sendEvent({ type: 'teach', step });
+      const next = TEACH_STEPS[TEACH_STEPS.indexOf(step) + 1];
+      if (next) askDirection(next);
+    },
+  );
+}
+
 function onEvent(event: HostEvent): void {
   if (event.type === 'buzz') navigator.vibrate?.(config.gamepad.buzzMs);
+  if (event.type === 'taught') {
+    if (event.ok) {
+      teach = 'offer';
+      ask('Directions saved. Go back to your normal hold, then tap to play', '', () => {
+        link.sendEvent({ type: 'recenter' });
+      });
+    } else {
+      teach = 'now';
+      ask(
+        'Some tilts were too small or too alike. Tap to try again',
+        'Tilt a little further, and make each direction clearly different.',
+        askNeutral,
+      );
+    }
+  }
   if (event.type !== 'layout') return;
   detector = event.layout.flick && new FlickDetector(event.layout.flick);
   pad.setLayout(event.layout);
   el('setup').hidden = true;
   el('pad').hidden = false;
-  el('neutral').hidden = false;
+  teach = event.layout.teach;
+  el('teach').hidden = teach === 'no';
+  askNeutral();
   // Needs full screen. Where it is refused, the user can still turn the phone.
   const orientation = screen.orientation as ScreenOrientation & {
     lock?: (to: string) => Promise<void>;
@@ -98,11 +153,10 @@ startButton.addEventListener('click', () => {
   link.connect();
 });
 
-const setNeutral = () => link.sendEvent({ type: 'recenter' });
-el('recenter').addEventListener('click', setNeutral);
-el('neutral').addEventListener('click', () => {
-  setNeutral();
-  el('neutral').hidden = true;
+el('recenter').addEventListener('click', () => link.sendEvent({ type: 'recenter' }));
+el('teach').addEventListener('click', () => {
+  teach = 'now';
+  askNeutral();
 });
 
 document.addEventListener('visibilitychange', () => pad.releaseAll());

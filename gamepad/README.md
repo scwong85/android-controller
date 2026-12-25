@@ -32,7 +32,7 @@ Use it for single-player games. Anti-cheat software may object to virtual contro
 Three layouts for Hades II:
 
 - **Two hands:** thumb stick and buttons, phone sideways.
-- **One hand, tilt to move:** tilting moves, and the thumb attacks and dashes. It can slide between the buttons.
+- **One hand, tilt to move:** tilting moves, and the thumb attacks and dashes. It can slide between the buttons. The first time, the phone asks you to show your tilt for up, right, down and left. **Teach directions** does it again.
 - **One hand, thumb moves:** a tap in the stick area dashes, a tilt right switches attacking on or off, a tilt left is Special and a flick is Cast.
 
 Profiles are in `shared/profiles.ts` for now. An editor and automatic switching per game come later, if the prototype passes.

@@ -7,6 +7,10 @@ export interface MotionPeak {
   acceleration: number;
 }
 
+/** Showing the PC which tilt means which direction. */
+export const TEACH_STEPS = ['start', 'up', 'right', 'down', 'left'] as const;
+export type TeachStep = (typeof TEACH_STEPS)[number];
+
 /** Phone to PC on the reliable channel, sent as JSON by PeerJS. */
 export type ControllerEvent =
   | { type: 'hello'; mock: boolean }
@@ -14,6 +18,8 @@ export type ControllerEvent =
   /** The main button, in modes other than rotation. */
   | { type: 'action' }
   | { type: 'flick' }
+  /** The phone is now tilted for this direction. */
+  | { type: 'teach'; step: TeachStep }
   | ({ type: 'motion' } & MotionPeak);
 
 export interface TouchButton {
@@ -37,6 +43,8 @@ export interface TouchLayout {
   buttons: TouchButton[];
   /** The thumb can slide from one button to the next without lifting. */
   slide: boolean;
+  /** Moving by tilt: `now` asks the user to show their directions, `offer` has a button for it. */
+  teach: 'no' | 'offer' | 'now';
   /** What counts as a flick, in degrees per second and m/s². Null turns flicks off. */
   flick: MotionPeak | null;
 }
@@ -61,7 +69,9 @@ export type HostEvent =
   | { type: 'mode'; mode: Mode }
   | { type: 'layout'; layout: TouchLayout }
   /** A short vibration, to confirm a gesture. */
-  | { type: 'buzz' };
+  | { type: 'buzz' }
+  /** Whether the shown directions can be used. */
+  | { type: 'taught'; ok: boolean };
 
 type Quat = [number, number, number, number];
 
@@ -152,6 +162,10 @@ export function decodeControllerEvent(data: unknown): ControllerEvent | null {
     case 'action':
     case 'flick':
       return { type: event.type };
+    case 'teach': {
+      const step = TEACH_STEPS.find((s) => s === event.step);
+      return step ? { type: 'teach', step } : null;
+    }
     case 'motion': {
       const { rotation, acceleration } = event;
       if (!Number.isFinite(rotation) || !Number.isFinite(acceleration)) return null;
@@ -165,6 +179,7 @@ export function decodeControllerEvent(data: unknown): ControllerEvent | null {
 export function decodeHostEvent(data: unknown): HostEvent | null {
   const event = data as Record<string, unknown> | null;
   if (event?.type === 'busy' || event?.type === 'buzz') return { type: event.type };
+  if (event?.type === 'taught') return { type: 'taught', ok: event.ok === true };
   if (event?.type === 'layout') return decodeLayout(event.layout);
   if (event?.type !== 'mode') return null;
   const { mode } = event;

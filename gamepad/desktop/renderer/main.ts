@@ -7,6 +7,7 @@ import { config } from '../../../src/shared/config';
 import { el, show, showMessage } from '../../../src/shared/dom';
 import { Mapper, type PadState } from '../../shared/mapping';
 import { PROFILES } from '../../shared/profiles';
+import { areUsable, type Directions } from '../../shared/tilt-stick';
 import type { PadBridge, PadStatus } from '../main/ipc';
 
 declare global {
@@ -48,6 +49,12 @@ const host = new ControllerHost(
     onEvent: (event) => {
       if (event.type === 'hello') sendLayout();
       else if (event.type === 'recenter') mapper.setNeutral();
+      else if (event.type === 'teach') {
+        const ok = mapper.teach(event.step);
+        if (ok === null) return;
+        if (ok) localStorage.setItem(directionsKey(), JSON.stringify(mapper.directions));
+        host.send({ type: 'taught', ok });
+      }
     },
   },
   // Kept, so that the phone can reconnect after a restart of this app.
@@ -55,7 +62,20 @@ const host = new ControllerHost(
 );
 
 function sendLayout(): void {
-  host.send({ type: 'layout', layout: mapper.profile.layout });
+  const { layout, tiltStick } = mapper.profile;
+  const teach = !tiltStick ? 'no' : mapper.directions ? 'offer' : 'now';
+  host.send({ type: 'layout', layout: { ...layout, teach } });
+}
+
+const directionsKey = () => `directions-${mapper.profile.id}`;
+
+function loadDirections(): Directions | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(directionsKey()) ?? 'null') as Directions | null;
+    return saved && areUsable(saved) ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
 let shown: PadState | null = null;
@@ -93,7 +113,7 @@ const applyTiltScale = () => {
   const { tilts, tiltStick } = mapper.profile;
   const angle = (value: number) => `${Math.round(value * mapper.tiltScale)}°`;
   el('tilt-scale-value').textContent = [
-    ...(tiltStick ? [`full speed ${angle(tiltStick.full)}`] : []),
+    ...(tiltStick ? [`${Math.round(mapper.tiltScale * 100)}% for full speed`] : []),
     ...tilts.map((t) => `${t.direction} ${angle(t.angle)}`),
   ].join(', ');
 };
@@ -102,6 +122,7 @@ const applyProfile = () => {
   select.value = profile.id;
   localStorage.setItem('profile', profile.id);
   mapper = new Mapper(profile);
+  mapper.directions = loadDirections();
   el('notes').textContent = profile.notes;
   applyTiltScale();
   sendLayout();
@@ -164,6 +185,8 @@ setInterval(() => {
 
   show('pressed', shown?.pressed.join(' + ') || '–');
   show('left', shown ? shown.left.map((v) => v.toFixed(2)).join(', ') : '–');
+  const [x, y] = shown?.left ?? [0, 0];
+  el('stick-dot').style.transform = `translate(${x * 36}px, ${-y * 36}px)`;
   const { tilt } = mapper;
   show(
     'tilt',
@@ -179,4 +202,4 @@ setInterval(() => {
   show('gap', m.longestGapMs === null ? '–' : `${m.longestGapMs.toFixed(0)} ms`);
   show('lost', `${m.lost} of ${m.expected}`);
   show('route', describeRoute(host.metrics?.route ?? null));
-}, 100);
+}, 50);
