@@ -2,7 +2,12 @@ import { Peer, type DataConnection } from 'peerjs';
 import type { Quaternion } from 'three';
 import { config } from '../shared/config';
 import { PoseChannel } from '../shared/pose-channel';
-import { isBusyEvent, type ControllerEvent, type ControllerMetadata } from '../shared/protocol';
+import {
+  decodeHostEvent,
+  type ControllerEvent,
+  type ControllerMetadata,
+  type Mode,
+} from '../shared/protocol';
 
 export type LinkFailure = 'broker' | 'not-found' | 'network' | 'busy' | 'lost';
 export type LinkState =
@@ -24,6 +29,7 @@ export class ControllerLink {
     private readonly hostId: string,
     private readonly mock: boolean,
     private readonly onState: (state: LinkState) => void,
+    private readonly onMode: (mode: Mode) => void,
   ) {
     // Pings do not arrive in the background, so start the silence count afresh.
     document.addEventListener('visibilitychange', () => (this.lastHeard = performance.now()));
@@ -97,7 +103,10 @@ export class ControllerLink {
       this.onState({ name: 'connected' });
     });
     conn.on('data', (data) => {
-      if (current() && isBusyEvent(data)) this.fail('busy');
+      if (!current()) return;
+      const event = decodeHostEvent(data);
+      if (event?.type === 'busy') this.fail('busy');
+      else if (event?.type === 'mode') this.onMode(event.mode);
     });
     conn.on('close', () => {
       if (current()) this.fail(this.pose ? 'lost' : 'network');

@@ -84,6 +84,10 @@ export class ControllerHost {
     return !!s?.open && performance.now() - s.lastHeard > config.link.silenceMs;
   }
 
+  send(event: HostEvent): void {
+    if (this.session?.open) void this.session.conn.send(event);
+  }
+
   private brokerDown(): void {
     // A running session does not depend on the broker.
     if (!this.session) this.handlers.onState('broker-error');

@@ -41,5 +41,53 @@ export const config = {
     maxTauMs: 150,
     stepMs: 5,
   },
-  mock: { frequencyHz: 60 },
+  steering: {
+    deadZoneDeg: 2,
+    /** Turn beyond neutral that gives full steering at sensitivity 1. */
+    fullTurnDeg: 45,
+    defaultSensitivity: 1,
+    /**
+     * Share of gravity that must lie in the screen plane, from 0 (flat) to 1 (upright).
+     * Below this, about 20 degrees from flat, the angle is unreliable.
+     */
+    minUpright: 0.35,
+  },
+  course: {
+    gates: 20,
+    speed: 9,
+    firstGate: 30,
+    gateSpacing: 16,
+    /** Largest sideways step from one gate to the next. */
+    gateShift: 4,
+    gateHalfWidth: 1.7,
+    roadHalfWidth: 6,
+    /** Closer to a cone than this counts as hitting it. */
+    coneHitDistance: 0.6,
+    maxHeadingDeg: 35,
+    /** How quickly the scooter follows the steering. */
+    headingTauMs: 80,
+  },
+  flick: {
+    /** Degrees per second. */
+    minRotation: 400,
+    /** m/s², without gravity. */
+    minAcceleration: 12,
+    cooldownMs: 400,
+    /** Rotation and acceleration peak at slightly different moments in a flick. */
+    coincidenceMs: 100,
+    vibrateMs: 60,
+    /** How often the phone reports its strongest movement, to help with tuning. */
+    reportMs: 250,
+  },
+  flickTest: {
+    prompts: 20,
+    startDelayMs: 4000,
+    minGapMs: 1500,
+    maxGapMs: 3500,
+    promptMs: 2000,
+    /** Pass criteria. */
+    minDetected: 18,
+    maxFalse: 2,
+  },
+  mock: { frequencyHz: 60, flickEveryMs: 2500 },
 } as const;

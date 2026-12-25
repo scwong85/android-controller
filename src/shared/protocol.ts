@@ -1,7 +1,23 @@
-/** Messages on the reliable channel, sent as JSON by PeerJS. */
-export type ControllerEvent = { type: 'hello'; mock: boolean } | { type: 'recenter' };
-/** Sent to a controller that is turned away because another one is in use. */
-export type HostEvent = { type: 'busy' };
+/** What the PC is showing, which decides what the phone's button and sensors do. */
+export type Mode = 'rotation' | 'steering' | 'toss';
+
+/** Strongest movement: rotation in degrees per second, acceleration in m/s². */
+export interface MotionPeak {
+  rotation: number;
+  acceleration: number;
+}
+
+/** Phone to PC on the reliable channel, sent as JSON by PeerJS. */
+export type ControllerEvent =
+  | { type: 'hello'; mock: boolean }
+  | { type: 'recenter' }
+  /** The main button, in modes other than rotation. */
+  | { type: 'action' }
+  | { type: 'flick' }
+  | ({ type: 'motion' } & MotionPeak);
+
+/** PC to phone. `busy` turns a controller away because another one is in use. */
+export type HostEvent = { type: 'busy' } | { type: 'mode'; mode: Mode };
 
 /** Sent as PeerJS metadata, so a returning phone can replace its own old connection. */
 export interface ControllerMetadata {
@@ -48,12 +64,28 @@ export function decodePacket(data: unknown): Packet | null {
 }
 
 export function decodeControllerEvent(data: unknown): ControllerEvent | null {
-  const event = data as { type?: unknown; mock?: unknown } | null;
-  if (event?.type === 'hello') return { type: 'hello', mock: event.mock === true };
-  if (event?.type === 'recenter') return { type: 'recenter' };
-  return null;
+  const event = data as Record<string, unknown> | null;
+  switch (event?.type) {
+    case 'hello':
+      return { type: 'hello', mock: event.mock === true };
+    case 'recenter':
+    case 'action':
+    case 'flick':
+      return { type: event.type };
+    case 'motion': {
+      const { rotation, acceleration } = event;
+      if (!Number.isFinite(rotation) || !Number.isFinite(acceleration)) return null;
+      return { type: 'motion', rotation: rotation as number, acceleration: acceleration as number };
+    }
+    default:
+      return null;
+  }
 }
 
-export function isBusyEvent(data: unknown): boolean {
-  return (data as Partial<HostEvent> | null)?.type === 'busy';
+export function decodeHostEvent(data: unknown): HostEvent | null {
+  const event = data as Record<string, unknown> | null;
+  if (event?.type === 'busy') return { type: 'busy' };
+  if (event?.type !== 'mode') return null;
+  const { mode } = event;
+  return mode === 'rotation' || mode === 'steering' || mode === 'toss' ? { type: 'mode', mode } : null;
 }

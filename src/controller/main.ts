@@ -4,14 +4,16 @@ import { config } from '../shared/config';
 import { el, show, showMessage } from '../shared/dom';
 import { quaternionToAngles } from '../shared/pose';
 import { RateMeter } from '../shared/rate-meter';
-import { ControllerLink, type LinkFailure } from './link';
-import { startMockOrientation } from './mock';
+import type { ControllerEvent, Mode } from '../shared/protocol';
+import { FlickDetector, startMotion, type MotionSample } from './flick';
+import { ControllerLink, type LinkFailure, type LinkState } from './link';
+import { startMockMotion, startMockOrientation } from './mock';
 import { detectGyroscope, startOrientation, type GyroState, type SensorFailure } from './sensors';
 import { keepScreenOn } from './wake-lock';
 
 const startButton = el<HTMLButtonElement>('start');
 const reconnectButton = el<HTMLButtonElement>('reconnect');
-const recenterButton = el<HTMLButtonElement>('recenter');
+const actionButton = el<HTMLButtonElement>('action');
 
 const hostId = location.hash.slice(1);
 const mock = new URLSearchParams(location.search).get('mock') === '1';
@@ -51,20 +53,65 @@ const LINK_FAILURE_TEXT: Record<LinkFailure, string> = {
 /** Adding 0 turns -0 into 0. */
 const degrees = (value: number) => `${Math.round(value) + 0}°`;
 
+const ACTIONS: Record<Mode, { label: string; event: ControllerEvent }> = {
+  rotation: { label: 'Recenter', event: { type: 'recenter' } },
+  steering: { label: 'Set straight ahead and start', event: { type: 'action' } },
+  toss: { label: 'Start flick test', event: { type: 'action' } },
+};
+
+/** Watches for flicks and sends them. Returns a function that stops it. */
+function startFlicks(link: ControllerLink): () => void {
+  const detector = new FlickDetector();
+  let peak = { rotation: 0, acceleration: 0 };
+  let reportedAt = 0;
+  const onSample = (sample: MotionSample) => {
+    if (detector.push(sample)) {
+      link.sendEvent({ type: 'flick' });
+      navigator.vibrate?.(config.flick.vibrateMs);
+    }
+    peak = {
+      rotation: Math.max(peak.rotation, sample.rotation),
+      acceleration: Math.max(peak.acceleration, sample.acceleration),
+    };
+    if (sample.time - reportedAt >= config.flick.reportMs) {
+      link.sendEvent({ type: 'motion', ...peak });
+      peak = { rotation: 0, acceleration: 0 };
+      reportedAt = sample.time;
+    }
+  };
+  if (mock) return startMockMotion(onSample);
+  return startMotion(onSample, () =>
+    showMessage(
+      'message',
+      'Flicks cannot be detected: no rotation speed or acceleration data arrived from this phone.',
+    ),
+  );
+}
+
 function startLink(): ControllerLink | null {
   if (!hostId) return null;
-  const link = new ControllerLink(hostId, mock, (state) => {
+  let action = ACTIONS.rotation;
+  let stopFlicks = () => {};
+  const setMode = (mode: Mode) => {
+    action = ACTIONS[mode];
+    actionButton.textContent = action.label;
+    el('strap').hidden = mode !== 'toss';
+    stopFlicks();
+    stopFlicks = mode === 'toss' ? startFlicks(link) : () => {};
+  };
+  const onState = (state: LinkState) => {
     const failed = state.name === 'failed';
     const text = { connecting: 'Connecting…', connected: 'Connected', failed: 'Not connected' };
     const verdict = failed ? 'bad' : state.name === 'connected' ? 'good' : 'none';
     show('link', text[state.name], verdict);
     showMessage('link-message', state.name === 'failed' ? LINK_FAILURE_TEXT[state.reason] : '');
     reconnectButton.hidden = !failed;
-    recenterButton.hidden = false;
-    recenterButton.disabled = state.name !== 'connected';
-  });
+    actionButton.hidden = false;
+    actionButton.disabled = state.name !== 'connected';
+  };
+  const link = new ControllerLink(hostId, mock, onState, setMode);
   reconnectButton.addEventListener('click', () => link.connect());
-  recenterButton.addEventListener('click', () => link.sendEvent({ type: 'recenter' }));
+  actionButton.addEventListener('click', () => link.sendEvent(action.event));
   link.connect();
   return link;
 }

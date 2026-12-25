@@ -2,9 +2,12 @@ import '../shared/style.css';
 import QRCode from 'qrcode';
 import { config } from '../shared/config';
 import { el, show, showMessage } from '../shared/dom';
+import type { Mode } from '../shared/protocol';
 import { ControllerHost, type HostState } from './host';
+import { SteeringMode, TossMode } from './modes';
+import { PhoneView } from './phone-view';
 import { PoseTracker } from './pose-tracker';
-import { PhoneScene } from './scene';
+import { Stage } from './stage';
 
 const STATE_TEXT: Record<HostState, string> = {
   starting: 'Contacting the pairing service…',
@@ -26,21 +29,71 @@ const ERROR_TEXT: Partial<Record<HostState, string>> = {
 
 let state: HostState = 'starting';
 const tracker = new PoseTracker();
-const scene = new PhoneScene(el<HTMLCanvasElement>('scene'));
+const stage = new Stage(el<HTMLCanvasElement>('scene'));
+const phoneView = new PhoneView();
+const steering = new SteeringMode();
+const toss = new TossMode();
+let mode: Mode = 'rotation';
 
 const host = new ControllerHost({
   onState: (next) => {
     state = next;
     if (next === 'connected') tracker.reset();
+    else toss.abort();
     showMessage('message', ERROR_TEXT[next] ?? '');
     el('pairing').hidden = next !== 'waiting' && next !== 'network-error';
     el('metrics').hidden = next !== 'connected';
   },
   onPose: (packet) => tracker.push(packet.q),
   onEvent: (event) => {
-    if (event.type === 'recenter') tracker.recenter();
+    const now = performance.now();
+    switch (event.type) {
+      case 'hello':
+        host.send({ type: 'mode', mode });
+        break;
+      case 'recenter':
+        tracker.recenter();
+        break;
+      case 'action':
+        startMode();
+        break;
+      case 'flick':
+        if (mode === 'toss') toss.flick(now);
+        break;
+      case 'motion':
+        if (mode === 'toss') toss.motion(now, event);
+        break;
+    }
   },
 });
+
+function setMode(next: Mode): void {
+  mode = next;
+  toss.abort();
+  toss.clearOverlay();
+  for (const button of document.querySelectorAll<HTMLElement>('[data-mode]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  }
+  for (const section of document.querySelectorAll<HTMLElement>('[data-for]')) {
+    section.hidden = section.dataset.for !== mode;
+  }
+  host.send({ type: 'mode', mode });
+}
+
+/** The main action of the current mode, from the phone's button or the PC's. */
+function startMode(): void {
+  if (state !== 'connected') return;
+  if (mode === 'steering') steering.start(tracker.update(0));
+  else if (mode === 'toss') toss.startTest(performance.now());
+}
+
+for (const button of document.querySelectorAll<HTMLElement>('[data-mode]')) {
+  button.addEventListener('click', () => setMode(button.dataset.mode as Mode));
+}
+for (const button of document.querySelectorAll<HTMLElement>('[data-start]')) {
+  button.addEventListener('click', startMode);
+}
+setMode(mode);
 
 const url = new URL('controller.html', location.href);
 // GitHub Pages lets browsers keep a page for 10 minutes. This makes the phone fetch this version.
@@ -99,10 +152,32 @@ const applySmoothing = () => {
 slider.addEventListener('input', applySmoothing);
 applySmoothing();
 
+const sensitivity = el<HTMLInputElement>('sensitivity');
+sensitivity.value = String(config.steering.defaultSensitivity);
+const applySensitivity = () => {
+  steering.input.sensitivity = Number(sensitivity.value);
+  show('sensitivity-value', steering.input.sensitivity.toFixed(1));
+};
+sensitivity.addEventListener('input', applySensitivity);
+applySensitivity();
+
 let lastFrame = performance.now();
 const frame = (now: number) => {
-  scene.render(tracker.update(now - lastFrame));
+  // Capped, so returning to a background tab does not skip ahead.
+  const dt = Math.min(100, Math.max(0, now - lastFrame));
   lastFrame = now;
+  const orientation = tracker.update(dt);
+  const connected = state === 'connected' && !host.isSilent;
+  if (mode === 'rotation') {
+    phoneView.update(orientation);
+    stage.render(phoneView);
+  } else if (mode === 'steering') {
+    steering.update(dt, orientation, connected);
+    stage.render(steering.view);
+  } else {
+    toss.update(performance.now(), dt, connected);
+    stage.render(toss.view);
+  }
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

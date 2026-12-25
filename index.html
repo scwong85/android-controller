@@ -19,6 +19,42 @@
       <canvas id="qr" width="280" height="280"></canvas>
       <p class="note">Or open this address: <a id="controller-link" target="_blank" rel="noopener"></a></p>
     </section>
+    <div class="tabs" role="group" aria-label="Test">
+      <button type="button" data-mode="rotation">Rotation</button>
+      <button type="button" data-mode="steering">Steering</button>
+      <button type="button" data-mode="toss">Tossing</button>
+    </div>
+    <section data-for="rotation">
+      <p class="note">Hold the phone flat or upright in portrait, with its top edge or back towards the monitor, and tap Recenter on it or here.</p>
+      <button id="recenter" type="button">Recenter</button>
+    </section>
+    <section data-for="steering" hidden>
+      <p class="note">Hold the phone sideways like a steering wheel, screen towards you. Tap its button to set straight ahead and start. Drive between the cones.</p>
+      <button type="button" data-start>Set straight ahead and start</button>
+      <dl>
+        <dt>Steering angle</dt><dd id="steer-angle">–</dd>
+        <dt>Gates clean</dt><dd id="steer-clean">–</dd>
+        <dt>Cones hit</dt><dd id="steer-hit">–</dd>
+        <dt>Gates missed</dt><dd id="steer-missed">–</dd>
+      </dl>
+      <label for="sensitivity">Sensitivity: <output id="sensitivity-value"></output></label>
+      <input id="sensitivity" type="range" min="0.5" max="2" step="0.1" />
+    </section>
+    <section data-for="toss" hidden>
+      <p class="mock">Use a wrist strap or hold on firmly. A flicked phone can fly out of your hand.</p>
+      <p class="note">Flick the phone to throw a parcel. In the test, flick once each time FLICK! appears, and move the phone gently in between.</p>
+      <button type="button" data-start>Start flick test</button>
+      <dl>
+        <dt>Throws</dt><dd id="toss-throws">0</dd>
+        <dt>Strongest movement, last 2 s</dt><dd id="toss-peak">–</dd>
+        <dt>Prompts</dt><dd id="toss-prompts">–</dd>
+        <dt>Flicks detected</dt><dd id="toss-detected">–</dd>
+        <dt>False throws</dt><dd id="toss-false">–</dd>
+        <dt>Movement in missed flicks</dt><dd id="toss-misses">–</dd>
+      </dl>
+    </section>
+    <label for="smoothing">Smoothing: <output id="smoothing-value"></output></label>
+    <input id="smoothing" type="range" min="0" />
     <dl id="metrics" hidden>
       <dt>Round trip, median</dt><dd id="median">–</dd>
       <dt>Round trip, 95th percentile</dt><dd id="p95">–</dd>
@@ -27,13 +63,12 @@
       <dt>Lost packets</dt><dd id="lost">–</dd>
       <dt>Route (PC / phone)</dt><dd id="route">–</dd>
     </dl>
-    <label for="smoothing">Smoothing: <output id="smoothing-value"></output></label>
-    <input id="smoothing" type="range" min="0" />
-    <p class="note">Hold the phone flat or upright in portrait, with its top edge or back towards the monitor, and tap Recenter on it or here.</p>
-    <button id="recenter" type="button">Recenter</button>
     <p class="note">Version <span id="build"></span></p>
     </div>
-    <canvas id="scene" aria-label="3D model that follows the phone"></canvas>
+    <div class="stage">
+      <canvas id="scene" aria-label="3D test scene"></canvas>
+      <p id="overlay"></p>
+    </div>
     <script type="module" src="/src/game/main.ts"></script>
   </body>
 </html>

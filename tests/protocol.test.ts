@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeControllerEvent, decodePacket, encodePacket } from '../src/shared/protocol';
+import { decodeControllerEvent, decodeHostEvent, decodePacket, encodePacket } from '../src/shared/protocol';
 
 describe('packets', () => {
   it('keeps a pose intact', () => {
@@ -31,5 +31,17 @@ describe('decodeControllerEvent', () => {
     for (const bad of [null, undefined, 'hello', {}, { type: 'other' }]) {
       expect(decodeControllerEvent(bad)).toBeNull();
     }
+  });
+});
+
+describe('motion and mode events', () => {
+  it('checks their contents', () => {
+    const motion = { type: 'motion', rotation: 500, acceleration: 14 };
+    expect(decodeControllerEvent(motion)).toEqual(motion);
+    expect(decodeControllerEvent({ ...motion, rotation: 'fast' })).toBeNull();
+    expect(decodeHostEvent({ type: 'mode', mode: 'toss' })).toEqual({ type: 'mode', mode: 'toss' });
+    expect(decodeHostEvent({ type: 'mode', mode: 'other' })).toBeNull();
+    expect(decodeHostEvent({ type: 'busy' })).toEqual({ type: 'busy' });
+    expect(decodeHostEvent(null)).toBeNull();
   });
 });
