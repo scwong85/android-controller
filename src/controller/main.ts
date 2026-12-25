@@ -60,7 +60,8 @@ function startLink(): ControllerLink | null {
     show('link', text[state.name], verdict);
     showMessage('link-message', state.name === 'failed' ? LINK_FAILURE_TEXT[state.reason] : '');
     reconnectButton.hidden = !failed;
-    recenterButton.hidden = state.name !== 'connected';
+    recenterButton.hidden = false;
+    recenterButton.disabled = state.name !== 'connected';
   });
   reconnectButton.addEventListener('click', () => link.connect());
   recenterButton.addEventListener('click', () => link.sendEvent({ type: 'recenter' }));
@@ -133,6 +134,7 @@ function start(): void {
 }
 
 el('mock').hidden = !mock;
+el('build').textContent = __BUILD__;
 // A newly scanned code may only change the hash, which does not load the page again.
 window.addEventListener('hashchange', () => location.reload());
 

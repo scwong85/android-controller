@@ -4,7 +4,7 @@ A small test of whether an old Android phone feels good enough as a motion contr
 
 **Status:** milestone 3 (rotation) is built and waiting for results from a real phone.
 
-Open https://scwong85.github.io/android-controller/ on the PC and scan its QR code with the phone. Add `?mock=1` before the `#` in the phone address to send generated movement instead of sensor data.
+Open https://scwong85.github.io/android-controller/ on the PC and scan its QR code with the phone. Add `&mock=1` before the `#` in the phone address to send generated movement instead of sensor data.
 
 | Milestone | Result |
 |---|---|

@@ -43,6 +43,8 @@ const host = new ControllerHost({
 });
 
 const url = new URL('controller.html', location.href);
+// GitHub Pages lets browsers keep a page for 10 minutes. This makes the phone fetch this version.
+url.searchParams.set('v', __BUILD__);
 url.hash = host.id;
 const link = el<HTMLAnchorElement>('controller-link');
 link.href = link.textContent = url.href;
@@ -82,6 +84,9 @@ setInterval(() => {
   show('lost', `${m.lost} of ${m.expected} (${percent.toFixed(1)}%)`);
   show('route', describeRoute(metrics.route));
 }, config.stats.refreshMs);
+
+el('build').textContent = __BUILD__;
+el('recenter').addEventListener('click', () => tracker.recenter());
 
 const slider = el<HTMLInputElement>('smoothing');
 slider.max = String(config.smoothing.maxTauMs);
