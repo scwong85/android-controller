@@ -6,7 +6,8 @@
     <link rel="icon" href="data:," />
     <title>Phone Motion Controller Test</title>
   </head>
-  <body>
+  <body class="game">
+    <div class="panel">
     <h1>Phone Motion Controller Test</h1>
     <p id="mock" class="mock" hidden>MOCK CONTROLLER: generated movement, not a real phone</p>
     <p id="message" class="message" role="alert" hidden></p>
@@ -26,6 +27,11 @@
       <dt>Lost packets</dt><dd id="lost">–</dd>
       <dt>Route (PC / phone)</dt><dd id="route">–</dd>
     </dl>
+    <label for="smoothing">Smoothing: <output id="smoothing-value"></output></label>
+    <input id="smoothing" type="range" min="0" />
+    <p class="note">Hold the phone flat or upright in portrait, with its top edge or back towards the monitor, and tap Recenter on it.</p>
+    </div>
+    <canvas id="scene" aria-label="3D model that follows the phone"></canvas>
     <script type="module" src="/src/game/main.ts"></script>
   </body>
 </html>

@@ -24,9 +24,10 @@ describe('packets', () => {
 });
 
 describe('decodeControllerEvent', () => {
-  it('accepts hello and ignores anything else', () => {
+  it('accepts known events and ignores anything else', () => {
     expect(decodeControllerEvent({ type: 'hello', mock: true })).toEqual({ type: 'hello', mock: true });
     expect(decodeControllerEvent({ type: 'hello' })).toEqual({ type: 'hello', mock: false });
+    expect(decodeControllerEvent({ type: 'recenter' })).toEqual({ type: 'recenter' });
     for (const bad of [null, undefined, 'hello', {}, { type: 'other' }]) {
       expect(decodeControllerEvent(bad)).toBeNull();
     }

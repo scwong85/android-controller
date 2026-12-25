@@ -3,6 +3,8 @@ import QRCode from 'qrcode';
 import { config } from '../shared/config';
 import { el, show, showMessage } from '../shared/dom';
 import { ControllerHost, type HostState } from './host';
+import { PoseTracker } from './pose-tracker';
+import { PhoneScene } from './scene';
 
 const STATE_TEXT: Record<HostState, string> = {
   starting: 'Contacting the pairing service…',
@@ -23,16 +25,20 @@ const ERROR_TEXT: Partial<Record<HostState, string>> = {
 };
 
 let state: HostState = 'starting';
+const tracker = new PoseTracker();
+const scene = new PhoneScene(el<HTMLCanvasElement>('scene'));
 
 const host = new ControllerHost({
   onState: (next) => {
     state = next;
+    if (next === 'connected') tracker.reset();
     showMessage('message', ERROR_TEXT[next] ?? '');
     el('pairing').hidden = next !== 'waiting' && next !== 'network-error';
     el('metrics').hidden = next !== 'connected';
   },
-  onPose: () => {
-    // The scene arrives in milestone 3.
+  onPose: (packet) => tracker.push(packet.q),
+  onEvent: (event) => {
+    if (event.type === 'recenter') tracker.recenter();
   },
 });
 
@@ -76,3 +82,22 @@ setInterval(() => {
   show('lost', `${m.lost} of ${m.expected} (${percent.toFixed(1)}%)`);
   show('route', describeRoute(metrics.route));
 }, config.stats.refreshMs);
+
+const slider = el<HTMLInputElement>('smoothing');
+slider.max = String(config.smoothing.maxTauMs);
+slider.step = String(config.smoothing.stepMs);
+slider.value = String(config.smoothing.defaultTauMs);
+const applySmoothing = () => {
+  tracker.tauMs = Number(slider.value);
+  show('smoothing-value', tracker.tauMs === 0 ? 'Off' : `${tracker.tauMs} ms`);
+};
+slider.addEventListener('input', applySmoothing);
+applySmoothing();
+
+let lastFrame = performance.now();
+const frame = (now: number) => {
+  scene.render(tracker.update(now - lastFrame));
+  lastFrame = now;
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);

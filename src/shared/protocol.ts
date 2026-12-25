@@ -1,5 +1,5 @@
 /** Messages on the reliable channel, sent as JSON by PeerJS. */
-export type ControllerEvent = { type: 'hello'; mock: boolean };
+export type ControllerEvent = { type: 'hello'; mock: boolean } | { type: 'recenter' };
 /** Sent to a controller that is turned away because another one is in use. */
 export type HostEvent = { type: 'busy' };
 
@@ -48,8 +48,10 @@ export function decodePacket(data: unknown): Packet | null {
 }
 
 export function decodeControllerEvent(data: unknown): ControllerEvent | null {
-  const event = data as Partial<ControllerEvent> | null;
-  return event?.type === 'hello' ? { type: 'hello', mock: event.mock === true } : null;
+  const event = data as { type?: unknown; mock?: unknown } | null;
+  if (event?.type === 'hello') return { type: 'hello', mock: event.mock === true };
+  if (event?.type === 'recenter') return { type: 'recenter' };
+  return null;
 }
 
 export function isBusyEvent(data: unknown): boolean {

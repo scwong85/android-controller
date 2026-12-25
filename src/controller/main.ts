@@ -11,6 +11,7 @@ import { keepScreenOn } from './wake-lock';
 
 const startButton = el<HTMLButtonElement>('start');
 const reconnectButton = el<HTMLButtonElement>('reconnect');
+const recenterButton = el<HTMLButtonElement>('recenter');
 
 const hostId = location.hash.slice(1);
 const mock = new URLSearchParams(location.search).get('mock') === '1';
@@ -59,8 +60,10 @@ function startLink(): ControllerLink | null {
     show('link', text[state.name], verdict);
     showMessage('link-message', state.name === 'failed' ? LINK_FAILURE_TEXT[state.reason] : '');
     reconnectButton.hidden = !failed;
+    recenterButton.hidden = state.name !== 'connected';
   });
   reconnectButton.addEventListener('click', () => link.connect());
+  recenterButton.addEventListener('click', () => link.sendEvent({ type: 'recenter' }));
   link.connect();
   return link;
 }

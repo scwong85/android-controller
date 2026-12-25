@@ -35,5 +35,11 @@ export const config = {
      */
     iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] as RTCIceServer[],
   },
+  smoothing: {
+    /** Time constant. 0 applies each pose directly. */
+    defaultTauMs: 30,
+    maxTauMs: 150,
+    stepMs: 5,
+  },
   mock: { frequencyHz: 60 },
 } as const;

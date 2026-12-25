@@ -65,6 +65,11 @@ export class ControllerLink {
     if (this.pose?.send(packet)) this.seq++;
   }
 
+  sendEvent(event: ControllerEvent): void {
+    // `pose` is set only while the connection is open.
+    if (this.pose) void this.conn?.send(event);
+  }
+
   private openConnection(peer: Peer): void {
     const conn = peer.connect(this.hostId, {
       reliable: true,
@@ -84,8 +89,7 @@ export class ControllerLink {
         this.lastHeard = performance.now();
         this.pose?.send({ ...packet, type: 'echo' });
       });
-      const hello: ControllerEvent = { type: 'hello', mock: this.mock };
-      void conn.send(hello);
+      this.sendEvent({ type: 'hello', mock: this.mock });
       this.watchdog = setInterval(() => {
         if (document.hidden) return;
         if (performance.now() - this.lastHeard > config.link.silenceMs) this.fail('lost');

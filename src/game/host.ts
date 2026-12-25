@@ -1,7 +1,12 @@
 import { Peer, type DataConnection } from 'peerjs';
 import { config } from '../shared/config';
 import { PoseChannel } from '../shared/pose-channel';
-import { decodeControllerEvent, type HostEvent, type Packet } from '../shared/protocol';
+import {
+  decodeControllerEvent,
+  type ControllerEvent,
+  type HostEvent,
+  type Packet,
+} from '../shared/protocol';
 import { LinkMetrics } from './metrics';
 
 export type HostState =
@@ -28,6 +33,7 @@ export interface HostHandlers {
   onState: (state: HostState) => void;
   /** Only ever newer than the previous one. */
   onPose: (packet: PosePacket) => void;
+  onEvent: (event: ControllerEvent) => void;
 }
 
 /** The PC's side of the connection. Accepts one controller at a time. */
@@ -145,7 +151,9 @@ export class ControllerHost {
     });
     conn.on('data', (data) => {
       const event = decodeControllerEvent(data);
-      if (event?.type === 'hello') session.mock = event.mock;
+      if (!event || this.session !== session) return;
+      if (event.type === 'hello') session.mock = event.mock;
+      this.handlers.onEvent(event);
     });
     conn.on('close', () => end(session.open ? 'waiting' : 'network-error'));
   }
